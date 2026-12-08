@@ -463,6 +463,13 @@ function balanceSum(list) {
   return t;
 }
 
+function moneyTile(label, meso, shards, detail) { // 왼쪽 메소, 오른쪽 조각
+  return `<div class="mtile">
+    <div><div class="label">${label}</div><div class="value${meso < 0 ? " neg" : ""}">${eok(meso)}</div><div class="detail">${detail}</div></div>
+    <div class="shard"><div class="label">조각</div><div class="value${shards < 0 ? " neg" : ""}">${int(shards)}<small>개</small></div></div>
+  </div>`;
+}
+
 function renderMoney() {
   const box = $("money");
   if (!box) return;
@@ -477,6 +484,8 @@ function renderMoney() {
   const total = balanceSum(bal);
   const allCollected = bal.reduce((t, b) => t + b.collected_meso, 0);
   const periodCollected = cols.reduce((t, c) => t + c.meso, 0);
+  const periodShards = cols.reduce((t, c) => t + c.shards, 0);
+  const allShards = bal.reduce((t, b) => t + b.collected_shards, 0);
   const periodLabel = PERIODS.find(([k]) => k === state.period)[1];
   const sw = (id) => `<span class="swatch" style="background:${color(id)}"></span> `;
   const neg = (v) => (v < 0 ? ' class="num neg"' : ' class="num"');
@@ -488,9 +497,9 @@ function renderMoney() {
 
   box.innerHTML = `
     <div class="money-tiles">
-      <div><div class="label">미회수 누적</div><div class="value${total.meso < 0 ? " neg" : ""}">${eok(total.meso)}</div><div class="detail">${full(total.meso)} 메소 · 조각 ${int(total.shards)}개</div></div>
-      <div><div class="label">${periodLabel} 회수</div><div class="value">${eok(periodCollected)}</div><div class="detail">${cols.length}번</div></div>
-      <div><div class="label">지금까지 회수</div><div class="value">${eok(allCollected)}</div><div class="detail">전체 기간</div></div>
+      ${moneyTile("미회수 누적", total.meso, total.shards, `${full(total.meso)} 메소`)}
+      ${moneyTile(`${periodLabel} 회수`, periodCollected, periodShards, `${cols.length}번`)}
+      ${moneyTile("지금까지 회수", allCollected, allShards, "전체 기간")}
     </div>
     <div class="table-wrap">
       <table class="sessions">

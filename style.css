@@ -215,3 +215,6 @@ table.sessions { width: 100%; border-collapse: collapse; font-size: 13px; white-
 #money h3 { font-size: 14px; margin: 16px 0 6px; font-weight: 600; }
 .sessions tr.total td { border-top: 1px solid var(--axis); font-weight: 600; }
 .value.neg { color: var(--critical); }
+.money-tiles .mtile { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.money-tiles .shard { text-align: right; padding-left: 12px; border-left: 1px solid var(--border); }
+.money-tiles .shard small { font-size: 14px; font-weight: 600; margin-left: 2px; }
