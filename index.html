@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>사냥 기록 대시보드</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="viz-root">
+  <header class="top">
+    <div>
+      <h1>사냥 기록 대시보드</h1>
+      <p class="sub" id="updated">불러오는 중…</p>
+    </div>
+    <button id="reload" class="btn" type="button" title="다시 불러오기">새로고침</button>
+  </header>
+
+  <section class="filters" aria-label="보기 설정">
+    <div class="seg" id="periods" role="group" aria-label="기간"></div>
+    <div class="chips" id="chars" role="group" aria-label="캐릭터"></div>
+  </section>
+
+  <section id="live" class="live" hidden></section>
+
+  <section class="tiles" id="tiles"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>날짜별 사냥 수익</h2>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div id="daily" class="chart"></div>
+    <p class="note">하루 기준은 한국 시간으로 퇴근한 날짜. 사냥 수익(퇴근 메소 − 출근 메소)만 더함.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>캐릭터별</h2>
+    </div>
+    <div class="multiples" id="multiples"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>달력</h2>
+      <div class="month-nav">
+        <button class="btn icon" id="prevMonth" type="button" aria-label="이전 달">‹</button>
+        <span id="monthLabel"></span>
+        <button class="btn icon" id="nextMonth" type="button" aria-label="다음 달">›</button>
+      </div>
+    </div>
+    <div id="calendar" class="calendar"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>사냥 기록</h2><span class="sub" id="sessionCount"></span></div>
+    <div class="table-wrap">
+      <table class="sessions">
+        <thead><tr>
+          <th>퇴근</th><th>캐릭터</th><th>컴퓨터</th><th class="num">시간</th>
+          <th class="num">메소</th><th class="num">시간당</th><th class="num">조각</th>
+          <th class="num">경험치</th><th class="num">레벨</th>
+        </tr></thead>
+        <tbody id="sessionRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="foot">회수·보정·미회수 금액은 이 페이지에 나오지 않습니다.</footer>
+</div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
