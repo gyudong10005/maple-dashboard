@@ -10,7 +10,8 @@ const NS = "http://www.w3.org/2000/svg";
 const state = {
   sessions: [],      // 받아온 세션 (active + done)
   chars: [],         // {id, nickname, slot}
-  hide: { daily: new Set(), cal: new Set(), table: new Set() }, // 구역별로 숨긴 캐릭터 id
+  // 숨긴 캐릭터 id. top = 맨 위 일괄 버튼(요약 숫자·캐릭터별에 적용, 누르면 아래 세 구역도 같이 바뀜)
+  hide: { top: new Set(), daily: new Set(), cal: new Set(), table: new Set() },
   period: "week",
   month: null,       // 달력에서 보는 달 {y, m}
   fetchedAt: null,
@@ -202,7 +203,7 @@ function renderChips(sec, boxId, redraw) {
 
 // ── 사냥 중 ───────────────────────────────────
 function renderLive() {
-  const live = state.sessions.filter((s) => s.status === "active");
+  const live = state.sessions.filter((s) => s.status === "active" && visible(s, "top"));
   const box = $("live");
   if (!live.length) { box.hidden = true; return; }
   box.hidden = false;
@@ -319,7 +320,7 @@ function renderMultiples(list) {
   const box = $("multiples");
   box.innerHTML = "";
   const later = [];
-  for (const c of state.chars) {
+  for (const c of shownChars("top")) {
     const mine = list.filter((s) => s.character_id === c.id);
     const r = stats(mine);
     const latest = [...state.sessions].reverse().find((s) => s.character_id === c.id &&
@@ -470,15 +471,21 @@ function renderTable(list) {
 }
 
 // ── 전체 그리기 ────────────────────────────────
+function applyTop() { // 맨 위 버튼을 누르면 세 구역도 똑같이 맞춤
+  for (const sec of ["daily", "cal", "table"]) state.hide[sec] = new Set(state.hide.top);
+  render();
+}
+
 function drawDaily() { const r = periodRange(state.period); renderDaily(doneIn(r, "daily"), r); }
 function drawTable() { renderTable(doneIn(periodRange(state.period), "table")); }
 
 function render() {
   const range = periodRange(state.period);
-  const list = doneIn(range);
+  const list = doneIn(range, "top");
   const parts = [
     renderFilters, renderLive, () => renderTiles(list), drawDaily, () => renderMultiples(list),
     renderCalendar, drawTable,
+    () => renderChips("top", "chars", applyTop),
     () => renderChips("daily", "dailyChars", drawDaily),
     () => renderChips("cal", "calChars", renderCalendar),
     () => renderChips("table", "tableChars", drawTable),
