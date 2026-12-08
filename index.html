@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>사냥 기록 대시보드</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div class="viz-root">
@@ -44,6 +44,14 @@
 
   <section class="card">
     <div class="card-head">
+      <h2>회수 · 미회수</h2>
+      <div class="chips" id="moneyChars" role="group" aria-label="회수 캐릭터 선택"></div>
+    </div>
+    <div id="money"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
       <h2>달력</h2>
       <div class="chips" id="calChars" role="group" aria-label="달력 캐릭터 선택"></div>
       <div class="month-nav">
@@ -69,10 +77,9 @@
     </div>
   </section>
 
-  <footer class="foot">회수·보정·미회수 금액은 이 페이지에 나오지 않습니다.</footer>
 </div>
 <div id="tip" class="tip" role="tooltip" hidden></div>
-<script src="config.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

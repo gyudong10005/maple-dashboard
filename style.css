@@ -205,3 +205,13 @@ table.sessions { width: 100%; border-collapse: collapse; font-size: 13px; white-
   .card-head { align-items: flex-start; }
   .card-head .chips { order: 3; width: 100%; }
 }
+
+/* 회수 · 미회수 */
+.money-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.money-tiles > div { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.money-tiles .label { color: var(--text-secondary); font-size: 12px; }
+.money-tiles .value { font-size: 22px; font-weight: 700; }
+.money-tiles .detail { color: var(--text-secondary); font-size: 12px; }
+#money h3 { font-size: 14px; margin: 16px 0 6px; font-weight: 600; }
+.sessions tr.total td { border-top: 1px solid var(--axis); font-weight: 600; }
+.value.neg { color: var(--critical); }

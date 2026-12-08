@@ -11,7 +11,8 @@ const state = {
   sessions: [],      // 받아온 세션 (active + done)
   chars: [],         // {id, nickname, slot}
   // 숨긴 캐릭터 id. top = 맨 위 일괄 버튼(요약 숫자·캐릭터별에 적용, 누르면 아래 세 구역도 같이 바뀜)
-  hide: { top: new Set(), daily: new Set(), cal: new Set(), table: new Set() },
+  hide: { top: new Set(), daily: new Set(), money: new Set(), cal: new Set(), table: new Set() },
+  money: null,      // {balances, collections, adjustments}
   period: "week",
   month: null,       // 달력에서 보는 달 {y, m}
   fetchedAt: null,
@@ -220,6 +221,10 @@ function renderTiles(list) {
     ["솔 에르다 조각", `${int(r.shards)}개`, r.hours ? `시간당 ${(r.shards / r.hours).toFixed(1)}개` : ""],
     ["사냥 시간", dur(r.hours), `세션 ${r.n}번`],
   ];
+  if (state.money) {
+    const b = balanceSum(state.money.balances.filter((x) => !state.hide.top.has(x.character_id)));
+    tiles.push(["미회수 누적", eok(b.meso), `조각 ${int(b.shards)}개 · 전체 기간`]);
+  }
   $("tiles").innerHTML = tiles.map(([l, v, d]) =>
     `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="detail">${d}</div></div>`).join("");
 }
@@ -447,6 +452,80 @@ function moveMonth(delta) {
 }
 
 // ── 세션 표 ───────────────────────────────────
+// ── 회수 · 미회수 ─────────────────────────────
+const balanceOf = (b) => ({
+  meso: b.profit_meso + b.adjust_meso - b.collected_meso,
+  shards: b.profit_shards + b.adjust_shards - b.collected_shards,
+});
+function balanceSum(list) {
+  const t = { meso: 0, shards: 0 };
+  for (const b of list) { const v = balanceOf(b); t.meso += v.meso; t.shards += v.shards; }
+  return t;
+}
+
+function renderMoney() {
+  const box = $("money");
+  if (!box) return;
+  if (!state.money) { box.innerHTML = `<div class="empty">회수 자료를 불러오지 못했어요.</div>`; return; }
+  const h = state.hide.money;
+  const bal = state.money.balances.filter((b) => !h.has(b.character_id) &&
+    (state.chars.some((c) => c.id === b.character_id)));
+  const [a, z] = periodRange(state.period);
+  const inPeriod = (r) => { const t = ms(r.created_at); return t >= a && t < z && !h.has(r.character_id); };
+  const cols = state.money.collections.filter(inPeriod);
+  const adjs = state.money.adjustments.filter(inPeriod);
+  const total = balanceSum(bal);
+  const allCollected = bal.reduce((t, b) => t + b.collected_meso, 0);
+  const periodCollected = cols.reduce((t, c) => t + c.meso, 0);
+  const periodLabel = PERIODS.find(([k]) => k === state.period)[1];
+  const sw = (id) => `<span class="swatch" style="background:${color(id)}"></span> `;
+  const neg = (v) => (v < 0 ? ' class="num neg"' : ' class="num"');
+
+  const history = [
+    ...cols.map((c) => ({ t: ms(c.created_at), kind: "회수", id: c.character_id, nick: c.nickname, meso: -c.meso, shards: -c.shards, memo: c.group_name ? `묶음 ${c.group_name}` : "" })),
+    ...adjs.map((x) => ({ t: ms(x.created_at), kind: "보정", id: x.character_id, nick: x.nickname, meso: x.meso, shards: x.shards, memo: x.reason || "" })),
+  ].sort((p, q) => q.t - p.t);
+
+  box.innerHTML = `
+    <div class="money-tiles">
+      <div><div class="label">미회수 누적</div><div class="value${total.meso < 0 ? " neg" : ""}">${eok(total.meso)}</div><div class="detail">${full(total.meso)} 메소 · 조각 ${int(total.shards)}개</div></div>
+      <div><div class="label">${periodLabel} 회수</div><div class="value">${eok(periodCollected)}</div><div class="detail">${cols.length}번</div></div>
+      <div><div class="label">지금까지 회수</div><div class="value">${eok(allCollected)}</div><div class="detail">전체 기간</div></div>
+    </div>
+    <div class="table-wrap">
+      <table class="sessions">
+        <thead><tr><th>캐릭터</th><th class="num">사냥 수익 (누적)</th><th class="num">보정</th><th class="num">회수</th>
+          <th class="num">미회수 메소</th><th class="num">미회수 조각</th></tr></thead>
+        <tbody>${bal.map((b) => { const v = balanceOf(b); return `<tr>
+          <td>${sw(b.character_id)}${esc(b.nickname)}${b.group_name ? ` <small class="sub">(${esc(b.group_name)})</small>` : ""}</td>
+          <td${neg(b.profit_meso)}>${eok(b.profit_meso)}</td>
+          <td${neg(b.adjust_meso)}>${b.adjust_meso ? eok(b.adjust_meso, true) : "-"}</td>
+          <td class="num">${b.collected_meso ? eok(b.collected_meso) : "-"}</td>
+          <td${neg(v.meso)}><b>${eok(v.meso)}</b></td>
+          <td${neg(v.shards)}>${int(v.shards)}개</td></tr>`; }).join("")}
+        ${bal.length > 1 ? `<tr class="total"><td>합계</td>
+          <td class="num">${eok(bal.reduce((t, b) => t + b.profit_meso, 0))}</td>
+          <td class="num">${eok(bal.reduce((t, b) => t + b.adjust_meso, 0), true)}</td>
+          <td class="num">${eok(allCollected)}</td>
+          <td${neg(total.meso)}><b>${eok(total.meso)}</b></td><td class="num">${int(total.shards)}개</td></tr>` : ""}
+        </tbody>
+      </table>
+    </div>
+    <h3>${periodLabel} 회수·보정 기록 <span class="sub">${history.length}개</span></h3>
+    <div class="table-wrap">
+      <table class="sessions">
+        <thead><tr><th>날짜</th><th>종류</th><th>캐릭터</th><th class="num">메소</th><th class="num">조각</th><th>메모</th></tr></thead>
+        <tbody>${history.map((r) => { const p = kstParts(r.t); return `<tr>
+          <td>${p.m}/${p.d} (${WD[p.wd]}) ${hm(r.t)}</td><td>${r.kind}</td><td>${sw(r.id)}${esc(r.nick)}</td>
+          <td${neg(r.meso)}>${eok(r.meso, true)}</td><td${neg(r.shards)}>${int(r.shards, true)}</td>
+          <td class="sub">${esc(r.memo)}</td></tr>`; }).join("") ||
+          `<tr><td colspan="6" class="empty">이 기간에는 회수·보정 기록이 없어요.</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    <p class="note">미회수 = 사냥 수익 + 보정 − 회수 (전체 기간, 봇의 /현황 과 같은 계산). 회수는 미회수에서 빠지므로 기록에서 −로 보여요.</p>`;
+}
+
 function renderTable(list) {
   const active = state.sessions.filter((s) => s.status === "active" && visible(s, "table"));
   const rows = [...list].sort((p, q) => q.t1 - p.t1).slice(0, 300);
@@ -472,7 +551,7 @@ function renderTable(list) {
 
 // ── 전체 그리기 ────────────────────────────────
 function applyTop() { // 맨 위 버튼을 누르면 세 구역도 똑같이 맞춤
-  for (const sec of ["daily", "cal", "table"]) state.hide[sec] = new Set(state.hide.top);
+  for (const sec of ["daily", "money", "cal", "table"]) state.hide[sec] = new Set(state.hide.top);
   render();
 }
 
@@ -486,7 +565,9 @@ function render() {
     renderFilters, renderLive, () => renderTiles(list), drawDaily, () => renderMultiples(list),
     renderCalendar, drawTable,
     () => renderChips("top", "chars", applyTop),
+    renderMoney,
     () => renderChips("daily", "dailyChars", drawDaily),
+    () => renderChips("money", "moneyChars", renderMoney),
     () => renderChips("cal", "calChars", renderCalendar),
     () => renderChips("table", "tableChars", drawTable),
   ];
@@ -516,8 +597,13 @@ async function load() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     state.sessions = (json.sessions || []).map(enrich);
+    state.money = json.money || null;
     const seen = new Map();
     for (const s of state.sessions) if (!seen.has(s.character_id)) seen.set(s.character_id, s.nickname);
+    for (const b of state.money?.balances || []) {
+      const any = b.profit_meso || b.adjust_meso || b.collected_meso || b.profit_shards || b.adjust_shards || b.collected_shards;
+      if (any && !seen.has(b.character_id)) seen.set(b.character_id, b.nickname);
+    }
     state.chars = [...seen].sort((p, q) => p[0] - q[0]).map(([id, nickname], i) => ({ id, nickname, slot: i }));
     for (const h of Object.values(state.hide)) {
       for (const id of [...h]) if (!seen.has(id)) h.delete(id);
