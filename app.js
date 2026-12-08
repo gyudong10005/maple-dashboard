@@ -171,6 +171,7 @@ function renderFilters() {
 // 구역(날짜별·달력·사냥 기록)마다 캐릭터 고르는 버튼
 function renderChips(sec, boxId, redraw) {
   const box = $(boxId);
+  if (!box) return; // 예전 페이지가 캐시에 남아 있으면 버튼 칸이 없음
   box.innerHTML = "";
   const all = document.createElement("button");
   all.type = "button";
@@ -473,18 +474,20 @@ function drawDaily() { const r = periodRange(state.period); renderDaily(doneIn(r
 function drawTable() { renderTable(doneIn(periodRange(state.period), "table")); }
 
 function render() {
-  renderFilters();
-  renderLive();
   const range = periodRange(state.period);
   const list = doneIn(range);
-  renderTiles(list);
-  drawDaily();
-  renderMultiples(list);
-  renderCalendar();
-  drawTable();
-  renderChips("daily", "dailyChars", drawDaily);
-  renderChips("cal", "calChars", renderCalendar);
-  renderChips("table", "tableChars", drawTable);
+  const parts = [
+    renderFilters, renderLive, () => renderTiles(list), drawDaily, () => renderMultiples(list),
+    renderCalendar, drawTable,
+    () => renderChips("daily", "dailyChars", drawDaily),
+    () => renderChips("cal", "calChars", renderCalendar),
+    () => renderChips("table", "tableChars", drawTable),
+  ];
+  let failed = 0;
+  for (const part of parts) {
+    try { part(); } catch (e) { failed++; console.error(e); }
+  }
+  if (failed) $("updated").textContent += " · 일부가 안 보이면 Ctrl+F5 (강력 새로고침)";
 }
 
 function save() {
