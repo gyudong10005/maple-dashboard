@@ -19,7 +19,6 @@
 
   <section class="filters" aria-label="보기 설정">
     <div class="seg" id="periods" role="group" aria-label="기간"></div>
-    <div class="chips" id="chars" role="group" aria-label="캐릭터"></div>
   </section>
 
   <section id="live" class="live" hidden></section>
@@ -29,7 +28,7 @@
   <section class="card">
     <div class="card-head">
       <h2>날짜별 사냥 수익</h2>
-      <div class="legend" id="legend"></div>
+      <div class="chips" id="dailyChars" role="group" aria-label="날짜별 캐릭터 선택"></div>
     </div>
     <div id="daily" class="chart"></div>
     <p class="note">하루 기준은 한국 시간으로 퇴근한 날짜. 사냥 수익(퇴근 메소 − 출근 메소)만 더함.</p>
@@ -45,6 +44,7 @@
   <section class="card">
     <div class="card-head">
       <h2>달력</h2>
+      <div class="chips" id="calChars" role="group" aria-label="달력 캐릭터 선택"></div>
       <div class="month-nav">
         <button class="btn icon" id="prevMonth" type="button" aria-label="이전 달">‹</button>
         <span id="monthLabel"></span>
@@ -55,7 +55,7 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h2>사냥 기록</h2><span class="sub" id="sessionCount"></span></div>
+    <div class="card-head"><h2>사냥 기록 <span class="sub" id="sessionCount"></span></h2><div class="chips" id="tableChars" role="group" aria-label="사냥 기록 캐릭터 선택"></div></div>
     <div class="table-wrap">
       <table class="sessions">
         <thead><tr>

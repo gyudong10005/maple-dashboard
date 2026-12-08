@@ -196,3 +196,12 @@ table.sessions { width: 100%; border-collapse: collapse; font-size: 13px; white-
   .cal-cell.lv4, .cal-cell.lv5, .cal-cell.lv6 { color: var(--text-primary); }
 }
 [hidden] { display: none !important; }
+
+/* 구역별 캐릭터 버튼 (작게) */
+.card-head .chips { gap: 4px; }
+.card-head .chip { font-size: 12px; padding: 3px 9px; gap: 5px; user-select: none; }
+.card-head h2 .sub { font-weight: 400; margin-left: 4px; }
+@media (max-width: 600px) {
+  .card-head { align-items: flex-start; }
+  .card-head .chips { order: 3; width: 100%; }
+}

@@ -10,7 +10,7 @@ const NS = "http://www.w3.org/2000/svg";
 const state = {
   sessions: [],      // 받아온 세션 (active + done)
   chars: [],         // {id, nickname, slot}
-  hidden: new Set(), // 숨긴 캐릭터 id
+  hide: { daily: new Set(), cal: new Set(), table: new Set() }, // 구역별로 숨긴 캐릭터 id
   period: "week",
   month: null,       // 달력에서 보는 달 {y, m}
   fetchedAt: null,
@@ -107,14 +107,15 @@ function enrich(s) {
   };
 }
 
-const visible = (s) => !state.hidden.has(s.character_id);
+const visible = (s, sec) => !sec || !state.hide[sec].has(s.character_id);
+const shownChars = (sec) => state.chars.filter((c) => !state.hide[sec].has(c.id));
 const color = (charId) => {
   const c = state.chars.find((x) => x.id === charId);
   return `var(--series-${(c ? c.slot : 0) % SLOTS + 1})`;
 };
 
-function doneIn([a, b]) {
-  return state.sessions.filter((s) => s.status === "done" && s.t1 >= a && s.t1 < b && visible(s));
+function doneIn([a, b], sec) {
+  return state.sessions.filter((s) => s.status === "done" && s.t1 >= a && s.t1 < b && visible(s, sec));
 }
 
 function stats(list) {
@@ -165,26 +166,42 @@ function renderFilters() {
     b.onclick = () => { state.period = key; save(); render(); };
     seg.appendChild(b);
   }
-  const chips = $("chars");
-  chips.innerHTML = "";
+}
+
+// 구역(날짜별·달력·사냥 기록)마다 캐릭터 고르는 버튼
+function renderChips(sec, boxId, redraw) {
+  const box = $(boxId);
+  box.innerHTML = "";
+  const all = document.createElement("button");
+  all.type = "button";
+  all.className = "chip";
+  all.textContent = "전체";
+  all.setAttribute("aria-pressed", String(state.hide[sec].size === 0));
+  all.onclick = () => { state.hide[sec].clear(); save(); renderChips(sec, boxId, redraw); redraw(); };
+  box.appendChild(all);
   for (const c of state.chars) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chip";
-    b.setAttribute("aria-pressed", String(!state.hidden.has(c.id)));
+    b.setAttribute("aria-pressed", String(!state.hide[sec].has(c.id)));
     b.innerHTML = `<span class="swatch" style="background:${color(c.id)}"></span>${esc(c.nickname)}`;
     b.onclick = () => {
-      if (state.hidden.has(c.id)) state.hidden.delete(c.id);
-      else if (state.chars.length - state.hidden.size > 1) state.hidden.add(c.id);
-      save(); render();
+      const h = state.hide[sec];
+      if (h.has(c.id)) h.delete(c.id);
+      else if (state.chars.length - h.size > 1) h.add(c.id);
+      save(); renderChips(sec, boxId, redraw); redraw();
     };
-    chips.appendChild(b);
+    b.ondblclick = () => {
+      state.hide[sec] = new Set(state.chars.filter((x) => x.id !== c.id).map((x) => x.id));
+      save(); renderChips(sec, boxId, redraw); redraw();
+    };
+    box.appendChild(b);
   }
 }
 
 // ── 사냥 중 ───────────────────────────────────
 function renderLive() {
-  const live = state.sessions.filter((s) => s.status === "active" && visible(s));
+  const live = state.sessions.filter((s) => s.status === "active");
   const box = $("live");
   if (!live.length) { box.hidden = true; return; }
   box.hidden = false;
@@ -215,9 +232,7 @@ function niceStep(max) {
 function renderDaily(list, [a, b]) {
   const box = $("daily");
   box.innerHTML = "";
-  const shown = state.chars.filter((c) => !state.hidden.has(c.id));
-  $("legend").innerHTML = shown.length > 1 ? shown.map((c) =>
-    `<span><span class="swatch" style="background:${color(c.id)}"></span>${esc(c.nickname)}</span>`).join("") : "";
+  const shown = shownChars("daily");
 
   const end = Math.min(b, todayKst() + DAY);
   const days = [];
@@ -303,7 +318,7 @@ function renderMultiples(list) {
   const box = $("multiples");
   box.innerHTML = "";
   const later = [];
-  for (const c of state.chars.filter((x) => !state.hidden.has(x.id))) {
+  for (const c of state.chars) {
     const mine = list.filter((s) => s.character_id === c.id);
     const r = stats(mine);
     const latest = [...state.sessions].reverse().find((s) => s.character_id === c.id &&
@@ -378,7 +393,7 @@ function renderCalendar() {
   $("monthLabel").textContent = `${y}년 ${m}월`;
   const a = kstMidnight(y, m, 1);
   const b = m === 12 ? kstMidnight(y + 1, 1, 1) : kstMidnight(y, m + 1, 1);
-  const list = doneIn([a, b]);
+  const list = doneIn([a, b], "cal");
   const byDay = new Map();
   for (const s of list) {
     const k = kstKey(s.t1);
@@ -431,7 +446,7 @@ function moveMonth(delta) {
 
 // ── 세션 표 ───────────────────────────────────
 function renderTable(list) {
-  const active = state.sessions.filter((s) => s.status === "active" && visible(s));
+  const active = state.sessions.filter((s) => s.status === "active" && visible(s, "table"));
   const rows = [...list].sort((p, q) => q.t1 - p.t1).slice(0, 300);
   $("sessionCount").textContent = `${list.length}개`;
   const sw = (s) => `<span class="swatch" style="background:${color(s.character_id)}"></span> `;
@@ -454,26 +469,33 @@ function renderTable(list) {
 }
 
 // ── 전체 그리기 ────────────────────────────────
+function drawDaily() { const r = periodRange(state.period); renderDaily(doneIn(r, "daily"), r); }
+function drawTable() { renderTable(doneIn(periodRange(state.period), "table")); }
+
 function render() {
   renderFilters();
   renderLive();
   const range = periodRange(state.period);
   const list = doneIn(range);
   renderTiles(list);
-  renderDaily(list, range);
+  drawDaily();
   renderMultiples(list);
   renderCalendar();
-  renderTable(list);
+  drawTable();
+  renderChips("daily", "dailyChars", drawDaily);
+  renderChips("cal", "calChars", renderCalendar);
+  renderChips("table", "tableChars", drawTable);
 }
 
 function save() {
-  try { localStorage.setItem("dash", JSON.stringify({ period: state.period, hidden: [...state.hidden] })); } catch { /* 무시 */ }
+  const hide = Object.fromEntries(Object.entries(state.hide).map(([k, v]) => [k, [...v]]));
+  try { localStorage.setItem("dash", JSON.stringify({ period: state.period, hide })); } catch { /* 무시 */ }
 }
 function restore() {
   try {
     const v = JSON.parse(localStorage.getItem("dash") || "{}");
     if (PERIODS.some(([k]) => k === v.period)) state.period = v.period;
-    if (Array.isArray(v.hidden)) state.hidden = new Set(v.hidden);
+    for (const k of Object.keys(state.hide)) if (v.hide && Array.isArray(v.hide[k])) state.hide[k] = new Set(v.hide[k]);
   } catch { /* 무시 */ }
 }
 
@@ -487,8 +509,10 @@ async function load() {
     const seen = new Map();
     for (const s of state.sessions) if (!seen.has(s.character_id)) seen.set(s.character_id, s.nickname);
     state.chars = [...seen].sort((p, q) => p[0] - q[0]).map(([id, nickname], i) => ({ id, nickname, slot: i }));
-    for (const id of [...state.hidden]) if (!seen.has(id)) state.hidden.delete(id);
-    if (state.hidden.size >= state.chars.length) state.hidden.clear();
+    for (const h of Object.values(state.hide)) {
+      for (const id of [...h]) if (!seen.has(id)) h.delete(id);
+      if (h.size >= state.chars.length) h.clear();
+    }
     state.fetchedAt = Date.now();
     $("updated").textContent = `${md(state.fetchedAt)} ${hm(state.fetchedAt)} 기준 · 1분마다 자동 새로고침`;
     render();
