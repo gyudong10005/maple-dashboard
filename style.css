@@ -1,4 +1,4 @@
-.viz-root {
+.viz-root, .viewer {
   color-scheme: light;
   --page: #f6f6f4;
   --surface-1: #ffffff;
@@ -30,7 +30,8 @@
   --seq-ink-light: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
-  :root:where(:not([data-theme="light"])) .viz-root {
+  :root:where(:not([data-theme="light"])) .viz-root,
+  :root:where(:not([data-theme="light"])) .viewer {
     color-scheme: dark;
     --page: #111111;
     --surface-1: #191919;
@@ -218,3 +219,27 @@ table.sessions { width: 100%; border-collapse: collapse; font-size: 13px; white-
 .money-tiles .mtile { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .money-tiles .shard { text-align: right; padding-left: 12px; border-left: 1px solid var(--border); }
 .money-tiles .shard small { font-size: 14px; font-weight: 600; margin-left: 2px; }
+
+/* 화면 사진 */
+.photo-btn {
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary);
+  border-radius: 6px; padding: 1px 7px; margin-right: 4px; font: inherit; font-size: 12px; cursor: pointer;
+}
+.photo-btn:hover { border-color: var(--accent); }
+.viewer {
+  font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  font-size: 14px;
+  position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .72);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.viewer-box {
+  background: var(--surface-1); color: var(--text-primary); border-radius: 12px;
+  width: min(1400px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden;
+}
+.viewer-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; }
+.viewer-head b { font-size: 15px; margin-right: auto; }
+.viewer-head a.btn { text-decoration: none; }
+.viewer-info { padding: 0 14px 8px; color: var(--text-secondary); font-size: 13px; }
+.viewer-img { overflow: auto; background: #000; display: flex; justify-content: center; }
+.viewer-img img { max-width: 100%; height: auto; display: block; }
+.viewer-img .empty { color: #ccc; }

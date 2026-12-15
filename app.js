@@ -543,7 +543,7 @@ function renderTable(list) {
   $("sessionRows").innerHTML =
     active.map((s) => `<tr class="active"><td>사냥 중 (${md(s.t0)} ${hm(s.t0)}~)</td><td>${sw(s)}${esc(s.nickname)}</td><td>${esc(s.computer_name)}</td>
       <td class="num">${dur(s.hours)}</td><td class="num">-</td><td class="num">-</td><td class="num">-</td><td class="num">-</td>
-      <td class="num">${s.start_level ? `Lv.${s.start_level}` : "-"}</td></tr>`).join("") +
+      <td class="num">${s.start_level ? `Lv.${s.start_level}` : "-"}</td><td>${photoCell(s)}</td></tr>`).join("") +
     rows.map((s) => {
       const g = s.e === undefined ? expGain(s) : s.e;
       const p = kstParts(s.t1);
@@ -553,10 +553,58 @@ function renderTable(list) {
         <td class="num">${s.hours ? eok(Math.round(s.meso / s.hours)) : "-"}</td>
         <td class="num">${int(s.shards, true)}</td>
         <td class="num">${g ? `+${pct(g.pct, 3)}${g.ups ? ` <small>(↑${g.ups})</small>` : ""}` : "-"}</td>
-        <td class="num">${s.end_level ? `Lv.${s.end_level}` : "-"}</td></tr>`;
+        <td class="num">${s.end_level ? `Lv.${s.end_level}` : "-"}</td><td>${photoCell(s)}</td></tr>`;
     }).join("") ||
-    `<tr><td colspan="9" class="empty">이 기간에는 사냥 기록이 없어요.</td></tr>`;
+    `<tr><td colspan="10" class="empty">이 기간에는 사냥 기록이 없어요.</td></tr>`;
 }
+
+// ── 인식한 화면 사진 (누를 때만 불러옴) ───────────
+function photoCell(s) {
+  const btn = (which, label) => s[`${which}_image`]
+    ? `<button type="button" class="photo-btn" data-session="${s.id}" data-which="${which}">${label}</button>` : "";
+  return (btn("start", "출근") + btn("end", "퇴근")) || `<span class="sub">-</span>`;
+}
+
+function openViewer(id, which) {
+  const s = state.sessions.find((x) => x.id === id);
+  if (!s) return;
+  const v = $("viewer");
+  const show = (w) => {
+    const path = s[`${w}_image`];
+    const t = w === "start" ? s.t0 : s.t1;
+    const p = kstParts(t);
+    $("viewerTitle").textContent = `${s.nickname} · ${s.computer_name} · ${w === "start" ? "출근" : "퇴근"}`;
+    const meso = s[`${w}_meso`], shards = s[`${w}_shards`], lv = s[`${w}_level`], ex = s[`${w}_exp`];
+    $("viewerInfo").textContent = `${p.m}/${p.d} (${WD[p.wd]}) ${hm(t)} · 기록된 값: 메소 ${full(meso)} · 조각 ${int(shards)}개` +
+      (lv ? ` · Lv.${lv} ${pct(Number(ex), 3)}` : "");
+    const img = $("viewerImg"), msg = $("viewerMsg");
+    if (path) {
+      const url = window.DASHBOARD_CONFIG.imageBase + path;
+      msg.hidden = true; img.hidden = false;
+      img.onerror = () => { img.hidden = true; msg.hidden = false; msg.textContent = "사진을 불러오지 못했어요 (보관 기간이 지나 지워졌을 수 있어요)."; };
+      img.src = url;
+      img.alt = $("viewerTitle").textContent + " 화면";
+      $("viewerOpen").href = url; $("viewerOpen").hidden = false;
+    } else {
+      img.hidden = true; img.removeAttribute("src"); msg.hidden = false;
+      msg.textContent = "이 화면은 사진이 없어요."; $("viewerOpen").hidden = true;
+    }
+    $("viewerTabs").innerHTML = ["start", "end"].filter((x) => x === "start" || s.t1).map((x) =>
+      `<button type="button" data-w="${x}" aria-pressed="${x === w}">${x === "start" ? "출근" : "퇴근"}</button>`).join("");
+    $("viewerTabs").onclick = (e) => { const b = e.target.closest("button"); if (b) show(b.dataset.w); };
+  };
+  show(which);
+  v.hidden = false;
+  $("viewerClose").focus();
+}
+function closeViewer() { $("viewer").hidden = true; $("viewerImg").removeAttribute("src"); }
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".photo-btn");
+  if (b) openViewer(Number(b.dataset.session), b.dataset.which);
+});
+$("viewer")?.addEventListener("click", (e) => { if (e.target.id === "viewer") closeViewer(); });
+$("viewerClose")?.addEventListener("click", closeViewer);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("viewer").hidden) closeViewer(); });
 
 // ── 전체 그리기 ────────────────────────────────
 function applyTop() { // 맨 위 버튼을 누르면 세 구역도 똑같이 맞춤
