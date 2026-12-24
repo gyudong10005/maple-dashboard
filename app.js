@@ -13,6 +13,7 @@ const state = {
   // 숨긴 캐릭터 id. top = 맨 위 일괄 버튼(요약 숫자·캐릭터별에 적용, 누르면 아래 세 구역도 같이 바뀜)
   hide: { top: new Set(), daily: new Set(), money: new Set(), cal: new Set(), table: new Set() },
   money: null,      // {balances, collections, adjustments}
+  limit: null,      // 세션 번호 → [{stage, coupon, count}] 한계수련 사용 (못 읽었으면 null)
   period: "week",
   month: null,       // 달력에서 보는 달 {y, m}
   fetchedAt: null,
@@ -132,6 +133,18 @@ function stats(list) {
   return r;
 }
 
+// ── 한계수련 사용 (퇴근 때 봇에서 고른 개수) ─────
+function limitUse(list) { // 세션 목록에서 쓴 총 개수와 (단계, 경쿠)별 개수
+  const by = new Map();
+  let total = 0;
+  for (const s of list) for (const u of state.limit?.get(s.id) || []) {
+    const k = `${u.stage}단계·경쿠 ${u.coupon}배`;
+    by.set(k, (by.get(k) || 0) + u.count);
+    total += u.count;
+  }
+  return { total, detail: [...by].sort((p, q) => q[1] - p[1]).map(([k, n]) => `${k} ${n}개`) };
+}
+
 // ── 툴팁 ──────────────────────────────────────
 const tip = $("tip");
 function showTip(evt, html) {
@@ -224,6 +237,11 @@ function renderTiles(list) {
   if (state.money) {
     const b = balanceSum(state.money.balances.filter((x) => !state.hide.top.has(x.character_id)));
     tiles.push(["미회수 누적", eok(b.meso), `조각 ${int(b.shards)}개 · 전체 기간`]);
+  }
+  if (state.limit) {
+    const u = limitUse(list);
+    const more = u.detail.length > 2 ? ` 외 ${u.detail.length - 2}종` : "";
+    tiles.push(["한계수련 사용", `${int(u.total)}개`, u.total ? u.detail.slice(0, 2).join("<br>") + more : "이 기간에 기록 없음"]);
   }
   $("tiles").innerHTML = tiles.map(([l, v, d]) =>
     `<div class="tile"><div class="label">${l}</div><div class="value">${v}</div><div class="detail">${d}</div></div>`).join("");
@@ -328,13 +346,14 @@ function renderMultiples(list) {
   for (const c of shownChars("top")) {
     const mine = list.filter((s) => s.character_id === c.id);
     const r = stats(mine);
+    const used = limitUse(mine);
     const latest = [...state.sessions].reverse().find((s) => s.character_id === c.id &&
       (s.status === "done" ? s.end_level !== null : s.start_level !== null));
     let lv = "";
     if (latest) {
       const L = latest.status === "done" ? latest.end_level : latest.start_level;
       const E = latest.status === "done" ? latest.end_exp : latest.start_exp;
-      lv = `Lv.${L} · ${pct(E, 3)}`;
+      lv = `Lv.${L}` + (E === null ? "" : ` · ${pct(E, 3)}`); // 경험치를 못 읽은 기록도 있음
     }
     const card = document.createElement("div");
     card.className = "mini";
@@ -348,6 +367,7 @@ function renderMultiples(list) {
         <dt>시간당 경험치</dt><dd>${r.expHours ? pct(r.expPerHour, 3) : "-"}</dd>
         <dt>레벨업</dt><dd>${r.ups ? `${r.ups}번` : "-"}</dd>
         <dt>사냥 시간</dt><dd>${dur(r.hours)} (${r.n}번)</dd>
+        ${state.limit ? `<dt>한계수련</dt><dd title="${used.detail.join(", ")}">${used.total ? `${int(used.total)}개` : "-"}</dd>` : ""}
       </dl>
       <div class="spark-label">레벨 진행 (퇴근 때 레벨 + 경험치%)</div>`;
     box.appendChild(card);
@@ -543,7 +563,7 @@ function renderTable(list) {
   $("sessionRows").innerHTML =
     active.map((s) => `<tr class="active"><td>사냥 중 (${md(s.t0)} ${hm(s.t0)}~)</td><td>${sw(s)}${esc(s.nickname)}</td><td>${esc(s.computer_name)}</td>
       <td class="num">${dur(s.hours)}</td><td class="num">-</td><td class="num">-</td><td class="num">-</td><td class="num">-</td>
-      <td class="num">${s.start_level ? `Lv.${s.start_level}` : "-"}</td><td>${photoCell(s)}</td></tr>`).join("") +
+      <td class="num">${s.start_level ? `Lv.${s.start_level}` : "-"}</td><td>-</td><td>${photoCell(s)}</td></tr>`).join("") +
     rows.map((s) => {
       const g = s.e === undefined ? expGain(s) : s.e;
       const p = kstParts(s.t1);
@@ -553,9 +573,9 @@ function renderTable(list) {
         <td class="num">${s.hours ? eok(Math.round(s.meso / s.hours)) : "-"}</td>
         <td class="num">${int(s.shards, true)}</td>
         <td class="num">${g ? `+${pct(g.pct, 3)}${g.ups ? ` <small>(↑${g.ups})</small>` : ""}` : "-"}</td>
-        <td class="num">${s.end_level ? `Lv.${s.end_level}` : "-"}</td><td>${photoCell(s)}</td></tr>`;
+        <td class="num">${s.end_level ? `Lv.${s.end_level}` : "-"}</td><td>${limitUse([s]).detail.join("<br>") || "-"}</td><td>${photoCell(s)}</td></tr>`;
     }).join("") ||
-    `<tr><td colspan="10" class="empty">이 기간에는 사냥 기록이 없어요.</td></tr>`;
+    `<tr><td colspan="11" class="empty">이 기간에는 사냥 기록이 없어요.</td></tr>`;
 }
 
 // ── 인식한 화면 사진 (누를 때만 불러옴) ───────────
@@ -576,7 +596,7 @@ function openViewer(id, which) {
     $("viewerTitle").textContent = `${s.nickname} · ${s.computer_name} · ${w === "start" ? "출근" : "퇴근"}`;
     const meso = s[`${w}_meso`], shards = s[`${w}_shards`], lv = s[`${w}_level`], ex = s[`${w}_exp`];
     $("viewerInfo").textContent = `${p.m}/${p.d} (${WD[p.wd]}) ${hm(t)} · 기록된 값: 메소 ${full(meso)} · 조각 ${int(shards)}개` +
-      (lv ? ` · Lv.${lv} ${pct(Number(ex), 3)}` : "");
+      (lv ? ` · Lv.${lv}${ex === null ? "" : ` ${pct(Number(ex), 3)}`}` : "");
     const img = $("viewerImg"), msg = $("viewerMsg");
     if (path) {
       const url = window.DASHBOARD_CONFIG.imageBase + path;
@@ -632,7 +652,7 @@ function render() {
   for (const part of parts) {
     try { part(); } catch (e) { failed++; console.error(e); }
   }
-  if (failed) $("updated").textContent += " · 일부가 안 보이면 Ctrl+F5 (강력 새로고침)";
+  if (failed && !$("updated").textContent.includes("Ctrl+F5")) $("updated").textContent += " · 일부가 안 보이면 Ctrl+F5 (강력 새로고침)";
 }
 
 function save() {
@@ -655,6 +675,11 @@ async function load() {
     const json = await res.json();
     state.sessions = (json.sessions || []).map(enrich);
     state.money = json.money || null;
+    state.limit = null;
+    if (Array.isArray(json.limit)) {
+      state.limit = new Map();
+      for (const u of json.limit) state.limit.set(u.session_id, [...(state.limit.get(u.session_id) || []), u]);
+    }
     const seen = new Map();
     for (const s of state.sessions) if (!seen.has(s.character_id)) seen.set(s.character_id, s.nickname);
     for (const b of state.money?.balances || []) {
