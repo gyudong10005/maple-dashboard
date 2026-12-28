@@ -52,13 +52,10 @@ function parseMeso(text) { // "5억", "3억 2000만", "1.5조", "500,000,000" �
   return Math.round(total);
 }
 const comma = (n) => n.toLocaleString("ko-KR");
-function short(m, sign = "") {
+function short(m, sign = "") { // 금액은 항상 억, 소수 한 자리
   const a = Math.abs(m), s = m < 0 ? "−" : m ? sign : "";
-  const f = (v) => v.toLocaleString("ko-KR", { maximumFractionDigits: 2 });
-  if (a >= 1e12) return `${s}${f(a / 1e12)}조`;
-  if (a >= 1e8) return `${s}${f(a / 1e8)}억`;
-  if (a >= 1e4) return `${s}${comma(Math.round(a / 1e4))}만`;
-  return `${s}${comma(a)}`;
+  const v = Math.round(a / 1e7) / 10; // 백만 단위에서 반올림
+  return `${s}${a && !v ? "0.0" : v.toLocaleString("ko-KR")}억`;
 }
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -183,7 +180,7 @@ function renderTiles(rows) {
 
 function niceStep(max) {
   const raw = max / 4, p = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map((k) => k * p).find((s) => s >= raw);
+  return Math.max(1e7, [1, 2, 2.5, 5, 10].map((k) => k * p).find((s) => s >= raw && s % 1e7 === 0) || 1e7); // 눈금도 0.1억 단위로
 }
 function barPath(x, y, w, h, up) { // 0 선 쪽은 각지게, 끝은 둥글게
   const r = Math.min(4, w / 2, h);
@@ -256,12 +253,11 @@ function renderCalendar(rows) {
     const key = `${state.month}-${pad(i)}`, d = sum(days.get(key) || []);
     s += `<button type="button" class="cal-cell cal-day ${key === t ? "today" : ""}" data-day="${key}" aria-pressed="${state.day === key}" aria-label="${dayLabel(key)} 수익 ${short(d.income)} 지출 ${short(d.expense)}">` +
       `<span class="d">${i}</span>` +
-      (d.income ? `<span class="amt in"><i class="swatch in"></i>${calAmt(d.income, "+")}</span>` : "") +
-      (d.expense ? `<span class="amt out"><i class="swatch out"></i>${calAmt(d.expense, "−")}</span>` : "") + `</button>`;
+      (d.income ? `<span class="amt in"><i class="swatch in"></i><span class="sgn">+</span>${short(d.income)}</span>` : "") +
+      (d.expense ? `<span class="amt out"><i class="swatch out"></i><span class="sgn">−</span>${short(d.expense)}</span>` : "") + `</button>`;
   }
   $("calendar").innerHTML = s;
 }
-const calAmt = (v, sign) => sign + (v >= 1e7 && v < 1e12 ? `${(v / 1e8).toLocaleString("ko-KR", { maximumFractionDigits: v < 1e8 ? 2 : 1 })}억` : short(v)); // 좁은 칸용: 3,500만 → 0.35억
 
 function renderList(rows) {
   const f = $("listFilter");
@@ -358,7 +354,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") closeViewer(); });
 function hint() {
   const text = $("amount").value.trim(), v = parseMeso(text);
   $("amountHint").textContent = !text ? "" : v === null ? "5억, 3억 2000만처럼 적어 주세요"
-    : v < 1e4 ? `${comma(v)} 메소 — 억이나 만을 빠뜨리지 않았나요?` : `${comma(v)} 메소`;
+    : v < 1e4 ? `${comma(v)} 메소 — 억이나 만을 빠뜨리지 않았나요?` : `${short(v)} (${comma(v)} 메소)`;
 }
 function resetForm() {
   state.editing = null;

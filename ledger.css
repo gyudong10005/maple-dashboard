@@ -75,8 +75,9 @@
   .grid, .breakdown, .item-box { grid-template-columns: minmax(0, 1fr); }
   .tiles { grid-template-columns: 1fr 1fr; }
   .calendar { gap: 2px; }
-  .cal-day { min-height: 56px; padding: 3px; }
-  .cal-day .amt { font-size: 10px; gap: 2px; letter-spacing: -.03em; }
+  .cal-day { min-height: 56px; padding: 3px 2px; }
+  .cal-day .amt { font-size: clamp(7px, 2.7vw, 11px); gap: 0; letter-spacing: -.04em; }
+  .cal-day .sgn { display: none; } /* 좁은 칸: 부호 대신 밑줄 색으로 구분 */
   .cal-day .swatch { display: none; }
   .cal-day .amt.in { box-shadow: inset 0 -2px 0 var(--in); }
   .cal-day .amt.out { box-shadow: inset 0 -2px 0 var(--out); }
