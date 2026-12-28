@@ -17,7 +17,10 @@ const setupHtml = `<div class="setup"><p>연베 계정의 넥슨 API 키를 넣�
 <li>이 페이지에서 [새로고침]을 눌러요.</li></ol></div>`;
 
 // ── 템별로 들어간 메소 (판매는 빼고 지출만. 캐릭터를 안 적은 기록은 이름만 맞으면 포함) ──
-const spentRows = (char, item) => worldRows().filter((r) => r.kind === "expense" && r.item === item && (!r.char_name || r.char_name === char));
+// 같은 이름의 템을 새로 샀으면, 마지막으로 산 날부터만 지금 템에 쓴 것으로 셈 (그 전은 예전 템)
+const nameRows = (char, item) => worldRows().filter((r) => r.kind === "expense" && r.item === item && (!r.char_name || r.char_name === char));
+const boughtOn = (rows) => rows.filter((r) => r.category === "아이템 구매").reduce((d, r) => r.date > d ? r.date : d, "");
+const spentRows = (char, item) => { const rows = nameRows(char, item), from = boughtOn(rows); return rows.filter((r) => r.date >= from); };
 const total = (rows) => rows.reduce((s, r) => s + r.meso, 0);
 
 // ── 캐릭터와 장비 ─────────────────────────────
@@ -101,7 +104,7 @@ function renderGear() {
 const icon = (i) => /^https:\/\/open\.api\.nexon\.com\//.test(i.icon || "") ? `<img src="${esc(i.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="no-icon"></span>`;
 
 function openGear(i) {
-  const char = gearState.char.name, rows = spentRows(char, i.name);
+  const char = gearState.char.name, rows = spentRows(char, i.name), all = nameRows(char, i.name), old = total(all) - total(rows);
   const by = new Map();
   for (const r of rows) by.set(r.category, (by.get(r.category) || 0) + r.meso);
   const opts = (title, grade, list) => list.length ? `<div><b>${title}${grade ? ` · ${esc(grade)}` : ""}</b>${list.map((o) => `<div>${esc(o)}</div>`).join("")}</div>` : "";
@@ -111,6 +114,7 @@ function openGear(i) {
   $("viewerBody").innerHTML =
     `<div class="g-opts">${opts("잠재", i.grade, i.opts)}${opts("에디셔널", i.addGrade, i.addOpts)}</div>` +
     `<p class="g-total">지금까지 들어간 메소 <b>${short(total(rows))}</b></p>` +
+    (old ? `<p class="note">${boughtOn(all)}에 산 뒤로 쓴 것만 셌어요. 그 전에 쓰던 같은 이름 템의 ${short(old)}은 뺐어요.</p>` : "") +
     [...by].sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="g-row"><span>${esc(c)}</span><b>${short(v)}</b></div>`).join("") +
     (rows.length ? `<h3>기록</h3>` + rows.map((r) => `<div class="g-row"><span>${r.date} ${esc(r.category)}${r.memo ? ` · ${esc(r.memo)}` : ""}</span><span>${short(r.meso)}</span></div>`).join("") : `<p class="note">아직 이 템에 적은 메소가 없어요.</p>`) +
     `<div class="actions">${["아이템 구매", "관세", "스타포스", "큐브·잠재"].map((c) => `<button type="button" class="btn" data-write="${c}">${c} 적기</button>`).join("")}</div>`;
