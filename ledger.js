@@ -16,7 +16,8 @@ const CATS = {
   expense: ["스타포스", "큐브·잠재", "아이템 구매", "조각 구매", "소모품", "기타 지출"],
 };
 
-const ITEM = ["아이템 구매", "아이템 판매"]; // 아이템 이름과 캡처 사진을 받는 항목
+const TRADE = ["아이템 구매", "아이템 판매"];        // 아이템 이름이 꼭 필요한 항목
+const ITEM = [...TRADE, "스타포스", "큐브·잠재"]; // 아이템 이름과 캡처 사진을 받는 항목
 
 // ── 날짜 (한국 시간, "2026-12-28" 글자로 다룸) ─────
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -67,7 +68,7 @@ async function api(method, body, query = "") {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(data.error || `오류 ${r.status}`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(data.error || `오류 ${r.status}`), { status: r.status, code: data.code });
   return data;
 }
 async function sendImage(id, blob) {
@@ -111,6 +112,7 @@ async function load() {
   $("share").hidden = DEMO;
   $("status").textContent = DEMO ? "연습용 데이터예요. 적어도 저장되지 않아요." : "나만 볼 수 있어요";
   render();
+  startGear();
 }
 
 function lock(msg) {
@@ -149,6 +151,8 @@ function render() {
   renderCalendar(rows);
   renderList(rows);
   renderForm();
+  renderGear();
+  showUpgrades();
 }
 
 function renderTiles(rows) {
@@ -250,12 +254,12 @@ function renderList(rows) {
   f.innerHTML = [["all", "전체"], ["income", "수익"], ["expense", "지출"], ["item", "아이템"]].map(([k, l]) =>
     `<button type="button" class="chip" data-f="${k}" aria-pressed="${state.filter === k}">${l}</button>`).join("") +
     (state.day ? `<button type="button" class="chip" data-f="day" aria-pressed="true" aria-label="${dayLabel(state.day)} 거르기 풀기">${dayLabel(state.day)} ✕</button>` : "");
-  const shown = rows.filter((r) => (state.filter === "all" || (state.filter === "item" ? ITEM.includes(r.category) : r.kind === state.filter)) && (!state.day || r.date === state.day));
+  const shown = rows.filter((r) => (state.filter === "all" || (state.filter === "item" ? r.item : r.kind === state.filter)) && (!state.day || r.date === state.day));
   $("listCount").textContent = `${shown.length}건`;
   $("list").innerHTML = [...byDay(shown)].map(([day, items]) =>
     `<div class="day-head"><span>${dayLabel(day)}</span></div>` + items.map((r) =>
       `<div class="item"><i class="swatch ${r.kind === "income" ? "in" : "out"}"></i>` +
-      `<div class="what">${esc(r.item || r.category)}${r.item || r.memo ? `<small>${esc([r.item && r.category, r.memo].filter(Boolean).join(" · "))}</small>` : ""}</div>` +
+      `<div class="what">${esc(r.item || r.category)}${r.item || r.memo || r.char_name ? `<small>${esc([r.item && r.category, r.char_name, r.memo].filter(Boolean).join(" · "))}</small>` : ""}</div>` +
       `<div class="amt" title="${comma(r.meso)} 메소">${short(r.kind === "income" ? r.meso : -r.meso, "+")}</div>` +
       `<div class="btns">${r.auto ? `<span class="auto">자동</span>` :
         (r.image ? `<button type="button" class="photo-btn" data-img="${r.id}">사진</button>` : "") +
@@ -278,6 +282,7 @@ function renderForm() {
     `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${c === CUSTOM ? state.custom : !state.custom && state.cat === c}">${esc(c)}</button>`).join("");
   $("customCat").hidden = !state.custom;
   $("itemBox").hidden = !hasItem();
+  $("itemLbl").textContent = TRADE.includes(state.cat) ? "아이템 이름" : "아이템 이름 (선택)";
   $("imgPreview").hidden = !state.img?.url;
   if (state.img?.url) $("imgPreview").src = state.img.url; else $("imgPreview").removeAttribute("src");
   $("imgClear").hidden = !state.img;
@@ -298,7 +303,7 @@ async function attach(file) { // 크기를 줄여 JPEG 로 바꿔 붙임
     g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
     g.drawImage(bmp, 0, 0, c.width, c.height);
     const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", .88));
-    if (!hasItem()) Object.assign(state, { kind: "expense", cat: ITEM[0], custom: false });
+    if (!hasItem()) Object.assign(state, { kind: "expense", cat: TRADE[0], custom: false });
     setImage({ id: crypto.randomUUID(), blob, url: URL.createObjectURL(blob) });
     $("formErr").textContent = "";
     renderForm();
@@ -318,7 +323,7 @@ addEventListener("paste", (e) => {
 function closeViewer() {
   if ($("viewer").hidden) return;
   $("viewer").hidden = true;
-  URL.revokeObjectURL($("viewerImg").src);
+  if ($("viewerImg").src) URL.revokeObjectURL($("viewerImg").src);
   $("viewerImg").removeAttribute("src");
 }
 async function openViewer(row, button) {
@@ -326,6 +331,7 @@ async function openViewer(row, button) {
   try {
     $("viewerImg").src = URL.createObjectURL(await getImage(row.image));
     $("viewerTitle").textContent = `${row.item || row.category} · ${short(row.meso)}`;
+    $("viewerPic").hidden = false; $("viewerBody").hidden = true;
     $("viewer").hidden = false;
     $("viewerClose").focus();
   } catch (x) { toast(why(x)); } finally { button.disabled = false; }
@@ -364,7 +370,7 @@ function toast(text, label, action) {
   toastTimer = setTimeout(() => { t.hidden = true; }, label ? 10000 : 3000);
 }
 
-const payload = (r) => ({ id: r.id, kind: r.kind, category: r.category, meso: r.meso, entry_date: r.date, memo: r.memo, item: r.item || "", image: r.image || null });
+const payload = (r) => ({ id: r.id, kind: r.kind, category: r.category, meso: r.meso, entry_date: r.date, memo: r.memo, item: r.item || "", char_name: r.char_name || "", image: r.image || null });
 function putRow(row) { // 화면에 바로 반영
   state.rows = [row, ...state.rows.filter((r) => r.id !== row.id)]
     .sort((a, b) => b.date.localeCompare(a.date) || Date.parse(b.created_at) - Date.parse(a.created_at));
@@ -377,13 +383,13 @@ $("form").onsubmit = async (e) => {
   const date = $("date").value;
   const err = !category ? "항목 이름을 적어 주세요"
     : category === AUTO || category === CUSTOM ? "다른 항목 이름을 써 주세요"
-    : hasItem() && !$("item").value.trim() ? "아이템 이름을 적어 주세요"
+    : !state.custom && TRADE.includes(state.cat) && !$("item").value.trim() ? "아이템 이름을 적어 주세요"
       : meso === null || meso < 1 ? "금액을 5억, 3억 2000만처럼 적어 주세요"
         : meso > MAX ? "금액이 너무 커요" : !date ? "날짜를 골라 주세요" : "";
   $("formErr").textContent = err;
   if (err) return;
   const old = state.rows.find((r) => r.id === state.editing);
-  const row = { id: old ? old.id : state.newId, kind: state.kind, category, meso, date, memo: $("memo").value.trim(), item: hasItem() ? $("item").value.trim() : "", image: (hasItem() && state.img?.id) || null, created_at: old ? old.created_at : new Date().toISOString() };
+  const row = { id: old ? old.id : state.newId, kind: state.kind, category, meso, date, memo: $("memo").value.trim(), item: hasItem() ? $("item").value.trim() : "", char_name: hasItem() && $("item").value.trim() ? $("charSel").value : "", image: (hasItem() && state.img?.id) || null, created_at: old ? old.created_at : new Date().toISOString() };
   $("submit").disabled = $("cancelEdit").disabled = true;
   try {
     if (row.image && state.img.blob) await sendImage(row.image, state.img.blob);
@@ -426,7 +432,7 @@ $("list").onclick = async (e) => {
   if (img) return openViewer(row, e.target);
   if (edit) {
     Object.assign(state, { editing: row.id, kind: row.kind, cat: row.category, custom: false });
-    $("amount").value = comma(row.meso); $("date").value = row.date; $("memo").value = row.memo; $("item").value = row.item || "";
+    $("amount").value = comma(row.meso); $("date").value = row.date; $("memo").value = row.memo; $("item").value = row.item || ""; setFormChar(row.char_name || "");
     setImage(row.image ? { id: row.image } : null);
     $("formErr").textContent = "";
     hint(); renderForm();
@@ -484,13 +490,14 @@ addEventListener("resize", () => {
 // ── 연습용 데이터 (?demo) ───────────────────────
 let demo = null;
 function demoApi(method, body, query) {
+  if (query.startsWith("?nexon=")) return demoNexon(new URLSearchParams(query));
   if (!demo) {
     const at = (back) => new Date(Date.now() + 9 * 3600e3 - back * 86400e3).toISOString().slice(0, 10);
-    const e = (back, kind, category, eok, memo = "", item = "") => ({ item, image: null, id: crypto.randomUUID(), kind, category, meso: Math.round(eok * 1e8), entry_date: at(back), memo, created_at: `${at(back)}T03:00:00Z` });
+    const e = (back, kind, category, eok, memo = "", item = "", char_name = "") => ({ item, char_name, image: null, id: crypto.randomUUID(), kind, category, meso: Math.round(eok * 1e8), entry_date: at(back), memo, created_at: `${at(back)}T03:00:00Z` });
     demo = {
       entries: [
-        e(0, "expense", "소모품", .35), e(1, "income", "보스 결정석", 14.2, "주간 보스"), e(2, "expense", "스타포스", 9.7, "장갑 22성"),
-        e(4, "income", "아이템 판매", 6.5, "", "연습용 반지"), e(6, "expense", "큐브·잠재", 4.1), e(8, "income", "보스 결정석", 13.6), e(9, "expense", "아이템 구매", 7, "", "연습용 투핸드소드"),
+        e(0, "expense", "소모품", .35), e(1, "income", "보스 결정석", 14.2, "주간 보스"), e(2, "expense", "스타포스", 9.7, "22성", "연습용 장갑", "연베"),
+        e(4, "income", "아이템 판매", 6.5, "", "연습용 반지"), e(6, "expense", "큐브·잠재", 4.1), e(8, "income", "보스 결정석", 13.6), e(9, "expense", "아이템 구매", 7, "", "연습용 투핸드소드", "연베"),
         e(13, "expense", "조각 구매", 2.4), e(33, "income", "보스 결정석", 12.8), e(36, "expense", "스타포스", 15.3),
       ],
       collections: [3, 11, 30].map((b, i) => ({ id: i + 1, nickname: "연습 캐릭터", meso: [1132081067, 950032126, 818000000][i], created_at: `${at(b)}T03:00:00Z`, entry_date: at(b) })).map((c) => ({ ...c, gross: c.meso, meso: Math.trunc(c.meso * 97 / 100) })),
@@ -500,11 +507,3 @@ function demoApi(method, body, query) {
   if (method === "DELETE") demo.entries = demo.entries.filter((x) => x.id !== query.slice(4));
   return Promise.resolve(structuredClone(demo));
 }
-
-// ── 시작: 주소의 열쇠(#key=)는 이 기기에 저장하고 주소창에서 지움 ──
-$("date").value = today();
-const given = new URLSearchParams(location.hash.slice(1)).get("key");
-if (given) history.replaceState(null, "", location.pathname + location.search);
-state.key = given || localStorage.getItem(KEY_NAME) || "";
-if (DEMO || state.key) load();
-else lock("A 컴퓨터에서 ‘가계부열기.bat’으로 열거나, 받아 둔 열쇠를 넣어 주세요.");

@@ -31,7 +31,7 @@
 #cats .chip[aria-pressed="true"], #listFilter .chip[aria-pressed="true"] { border-color: var(--accent); font-weight: 600; }
 #listFilter .chip[aria-pressed="false"] { opacity: 1; }
 #customCat { max-width: 260px; }
-.item-box { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
+.item-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
 .photo-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 41px; }
 .photo-pick img { height: 56px; max-width: 120px; object-fit: contain; border: 1px solid var(--border); border-radius: 6px; }
 .photo-pick .note { min-height: 0; }
@@ -85,3 +85,33 @@
 }
 .tile .value { white-space: nowrap; }
 @media (max-width: 360px) { .tile { padding: 10px; } .tile .value { font-size: 17px; } h1 { font-size: 19px; } }
+
+/* 내 장비 · 강화 내역 */
+.viz-root select { font: inherit; color: var(--text-primary); background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; max-width: 100%; }
+.viz-root select:focus-visible, .gear-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#presets { margin-bottom: 10px; }
+.gear-sum { margin: 0 0 10px; color: var(--text-secondary); font-size: 13px; }
+.gear-sum b { color: var(--text-primary); }
+.gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 0 20px; }
+.gear-item { display: flex; align-items: center; gap: 10px; min-width: 0; text-align: left; font: inherit; color: var(--text-primary); background: none; border: 0; border-bottom: 1px solid var(--grid); padding: 8px 2px; cursor: pointer; }
+.gear-item:hover { background: var(--surface-2); }
+.gear-item img, .no-icon { width: 36px; height: 36px; object-fit: contain; flex: none; }
+.no-icon { background: var(--surface-2); border-radius: 6px; }
+.g-main { flex: 1; min-width: 0; }
+.g-name { display: block; overflow-wrap: anywhere; }
+.g-main small { color: var(--text-secondary); font-size: 12px; }
+.g-cost { font-weight: 600; white-space: nowrap; }
+.gear-detail { padding: 4px 16px 16px; overflow: auto; width: min(560px, 100%); }
+.gear-detail h3 { font-size: 13px; margin: 14px 0 4px; }
+.g-opts { display: flex; gap: 24px; flex-wrap: wrap; font-size: 13px; }
+.g-total { font-size: 15px; margin: 14px 0 6px; }
+.g-row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--grid); font-size: 13px; }
+.gear-detail .actions { margin-top: 14px; }
+.viewer-box:has(.gear-detail:not([hidden])) { width: auto; max-width: 100%; }
+.up-item { padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.up-item .what small { color: var(--text-secondary); margin-left: 8px; font-size: 12px; }
+.up-line { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin-top: 4px; font-size: 13px; }
+.up-paid { margin-left: auto; color: var(--text-secondary); }
+.setup ol { padding-left: 20px; margin: 6px 0; }
+.setup li { margin: 4px 0; }
+.setup a { color: var(--accent); }

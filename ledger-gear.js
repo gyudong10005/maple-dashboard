@@ -1,0 +1,230 @@
+// 메이플 가계부 - 내 장비, 템별로 들어간 메소, 강화 내역 (넥슨 오픈 API, 연베 계정)
+// ledger.js 다음에 불러옴. 맨 아래에서 가계부를 시작함. Data based on NEXON Open API
+"use strict";
+
+const CHAR_NAME = "maple-ledger-char";
+const SECRETS_URL = "https://supabase.com/dashboard/project/ibcxhqinilpftkxxkils/functions/secrets";
+const UP = { starforce: "스타포스", cube: "큐브", potential: "잠재 재설정" };
+const gearState = {
+  chars: null, char: null, data: new Map(), tab: "now", error: "", noKey: false,
+  up: new Map(), upBusy: false, upError: "",
+};
+const nx = (q) => api("GET", null, `?nexon=${q}`);
+const setupHtml = `<div class="setup"><p>연베 계정의 넥슨 API 키를 넣으면 여기에 나와요.</p><ol>
+<li><a href="https://openapi.nexon.com/ko/guide/prepare-in-advance/" target="_blank" rel="noopener">넥슨 오픈 API</a>에 <b>연베 계정</b>으로 로그인해 애플리케이션을 등록하고 키를 받아요.</li>
+<li><a href="${SECRETS_URL}" target="_blank" rel="noopener">Supabase 비밀 값 화면</a>에서 이름은 <b>NEXON_API_KEY</b>, 값은 받은 키로 저장해요.</li>
+<li>이 페이지에서 [새로고침]을 눌러요.</li></ol></div>`;
+
+// ── 템별로 들어간 메소 (판매는 빼고 지출만. 캐릭터를 안 적은 기록은 이름만 맞으면 포함) ──
+const spentRows = (char, item) => state.rows.filter((r) => r.kind === "expense" && r.item === item && (!r.char_name || r.char_name === char));
+const total = (rows) => rows.reduce((s, r) => s + r.meso, 0);
+
+// ── 캐릭터와 장비 ─────────────────────────────
+async function startGear() {
+  gearState.error = ""; gearState.noKey = false; gearState.data.clear(); gearState.up.clear();
+  try {
+    gearState.chars = (await nx("characters")).characters;
+  } catch (e) {
+    gearState.chars = null;
+    gearState.noKey = e.code === "no_key";
+    gearState.error = why(e);
+    renderGear(); showUpgrades();
+    return;
+  }
+  const saved = localStorage.getItem(CHAR_NAME);
+  gearState.char = gearState.chars.find((c) => c.name === saved) || gearState.chars.find((c) => c.name === "연베") || gearState.chars[0];
+  const options = gearState.chars.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} · Lv.${c.level} ${esc(c.job || "")}</option>`).join("");
+  $("gearChar").innerHTML = options;
+  $("gearChar").value = gearState.char.name;
+  $("gearChar").hidden = false;
+  const keep = $("charSel").value;
+  $("charSel").innerHTML = `<option value="">고르지 않음</option>${options}`;
+  setFormChar(keep || (state.editing ? "" : gearState.char.name));
+  $("charField").hidden = false;
+  showUpgrades();
+  await loadGear(gearState.char);
+}
+
+async function loadGear(char) {
+  if (!gearState.data.has(char.name)) {
+    renderGear();
+    try {
+      gearState.data.set(char.name, await nx(`equipment&ocid=${char.ocid}`));
+      gearState.error = "";
+    } catch (e) { gearState.error = why(e); }
+  }
+  renderGear();
+  gearNames();
+}
+
+function setFormChar(name) { // 지금은 목록에 없는 캐릭터로 적은 옛 기록도 그대로 유지
+  const sel = $("charSel");
+  if (name && ![...sel.options].some((o) => o.value === name)) sel.add(new Option(name, name));
+  sel.value = name;
+  if (!sel.options.length) sel.add(new Option("고르지 않음", ""));
+  gearNames();
+}
+function gearNames() { // 아이템 이름 칸에서 고를 수 있게: 고른 캐릭터의 장착 템과 프리셋
+  const d = gearState.data.get($("charSel").value);
+  const names = d ? [...new Set([d.now, ...d.presets].flat().map((i) => i.name))] : [];
+  $("gearNames").innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join("");
+}
+
+function renderGear() {
+  const box = $("gear"), d = gearState.char && gearState.data.get(gearState.char.name);
+  $("presets").hidden = !d;
+  if (!d) {
+    box.innerHTML = gearState.noKey ? setupHtml : `<div class="empty">${gearState.error ? esc(gearState.error) : "장비를 불러오는 중…"}</div>`;
+    return;
+  }
+  const tabs = [["now", "장착 중"], ...d.presets.map((p, i) => [i, `프리셋 ${i + 1}`]).filter(([i]) => d.presets[i].length)];
+  if (!tabs.some(([k]) => k === gearState.tab)) gearState.tab = "now";
+  $("presets").innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${gearState.tab === k}">${l}</button>`).join("");
+  const list = gearState.tab === "now" ? d.now : d.presets[gearState.tab];
+  const sum = total([...new Set(list.map((i) => i.name))].flatMap((n) => spentRows(gearState.char.name, n)));
+  box.innerHTML = `<p class="gear-sum">이 장비들에 적힌 메소 <b>${short(sum)}</b></p>` + (list.length ? `<div class="gear-grid">` + list.map((i, n) => {
+    const spent = total(spentRows(gearState.char.name, i.name));
+    return `<button type="button" class="gear-item" data-gear="${n}">${icon(i)}` +
+      `<span class="g-main"><span class="g-name">${esc(i.name)}</span><small>${esc(i.slot)}${i.star ? ` · ★${i.star}` : ""}${i.grade ? ` · ${esc(i.grade)}` : ""}${i.addGrade ? ` / 에디 ${esc(i.addGrade)}` : ""}</small></span>` +
+      `<span class="g-cost">${spent ? short(spent) : "–"}</span></button>`;
+  }).join("") + `</div>` : `<div class="empty">장착한 장비가 없어요.</div>`);
+}
+const icon = (i) => /^https:\/\/open\.api\.nexon\.com\//.test(i.icon || "") ? `<img src="${esc(i.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="no-icon"></span>`;
+
+function openGear(i) {
+  const char = gearState.char.name, rows = spentRows(char, i.name);
+  const by = new Map();
+  for (const r of rows) by.set(r.category, (by.get(r.category) || 0) + r.meso);
+  const opts = (title, grade, list) => list.length ? `<div><b>${title}${grade ? ` · ${esc(grade)}` : ""}</b>${list.map((o) => `<div>${esc(o)}</div>`).join("")}</div>` : "";
+  $("viewerTitle").textContent = `${i.name}${i.star ? ` ★${i.star}` : ""}`;
+  $("viewerPic").hidden = true;
+  $("viewerBody").hidden = false;
+  $("viewerBody").innerHTML =
+    `<div class="g-opts">${opts("잠재", i.grade, i.opts)}${opts("에디셔널", i.addGrade, i.addOpts)}</div>` +
+    `<p class="g-total">지금까지 들어간 메소 <b>${short(total(rows))}</b></p>` +
+    [...by].sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="g-row"><span>${esc(c)}</span><b>${short(v)}</b></div>`).join("") +
+    (rows.length ? `<h3>기록</h3>` + rows.map((r) => `<div class="g-row"><span>${r.date} ${esc(r.category)}${r.memo ? ` · ${esc(r.memo)}` : ""}</span><span>${short(r.meso)}</span></div>`).join("") : `<p class="note">아직 이 템에 적은 메소가 없어요.</p>`) +
+    `<div class="actions">${["아이템 구매", "스타포스", "큐브·잠재"].map((c) => `<button type="button" class="btn" data-write="${c}">${c} 적기</button>`).join("")}</div>`;
+  $("viewerBody").onclick = (e) => {
+    const cat = e.target.dataset.write;
+    if (cat) { closeViewer(); writeFor(cat, char, i.name); }
+  };
+  $("viewer").hidden = false;
+  $("viewerClose").focus();
+}
+
+function writeFor(cat, char, item, memo = "", date = today()) { // 기록 칸을 채워 두고 금액만 적게
+  resetForm();
+  Object.assign(state, { kind: "expense", cat, custom: false });
+  setFormChar(char);
+  $("item").value = item; $("memo").value = memo; $("date").value = date;
+  renderForm();
+  $("formCard").scrollIntoView({ block: "center" });
+  $("amount").focus({ preventScroll: true });
+}
+
+$("gear").onclick = (e) => {
+  const n = e.target.closest("[data-gear]")?.dataset.gear;
+  if (n === undefined) return;
+  const d = gearState.data.get(gearState.char.name);
+  openGear((gearState.tab === "now" ? d.now : d.presets[gearState.tab])[n]);
+};
+$("presets").onclick = (e) => {
+  const t = e.target.dataset.tab;
+  if (t === undefined) return;
+  gearState.tab = t === "now" ? t : Number(t);
+  renderGear();
+};
+$("gearChar").onchange = (e) => {
+  gearState.char = gearState.chars.find((c) => c.name === e.target.value);
+  gearState.error = "";
+  localStorage.setItem(CHAR_NAME, gearState.char.name);
+  if (!state.editing) setFormChar(gearState.char.name);
+  loadGear(gearState.char);
+};
+$("charSel").onchange = () => {
+  const c = gearState.chars?.find((x) => x.name === $("charSel").value);
+  gearNames();
+  if (c && !gearState.data.has(c.name)) nx(`equipment&ocid=${c.ocid}`).then((d) => { gearState.data.set(c.name, d); gearNames(); }).catch(() => {}); // 못 불러오면 이름을 직접 적으면 됨
+};
+
+// ── 강화 내역 (보고 있는 달) ────────────────────
+async function showUpgrades() {
+  const month = state.month;
+  $("upMonth").textContent = `${+month.slice(5)}월`;
+  if (gearState.chars && !gearState.up.has(month) && !gearState.upBusy) {
+    gearState.up.set(month, null);
+    try { gearState.up.set(month, await nx(`history&month=${month}`)); } catch (e) { gearState.up.delete(month); gearState.upError = why(e); drawUpgrades(); return; }
+  }
+  drawUpgrades();
+}
+function drawUpgrades() {
+  const box = $("upgrades"), d = gearState.up.get(state.month), btn = $("upSync");
+  btn.hidden = !gearState.chars;
+  btn.disabled = gearState.upBusy;
+  btn.textContent = gearState.upBusy ? "불러오는 중…" : "넥슨에서 불러오기";
+  if (!gearState.chars) { box.innerHTML = gearState.noKey ? `<div class="empty">넥슨 API 키를 넣으면 볼 수 있어요.</div>` : `<div class="empty">${esc(gearState.error || "불러오는 중…")}</div>`; return; }
+  const note = gearState.upError ? `<p class="err">${esc(gearState.upError)}</p>`
+    : d?.left ? `<p class="note">${gearState.upBusy ? `받는 중… ${d.left}일 남음` : `아직 받지 않은 날이 ${d.left}일 있어요. [넥슨에서 불러오기]를 눌러 주세요.`}</p>` : "";
+  if (!d) { box.innerHTML = note || `<div class="empty">불러오는 중…</div>`; return; }
+  const groups = new Map(); // 캐릭터+아이템으로 묶기
+  for (const x of d.items) {
+    const k = `${x.char_name}\n${x.item}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(x);
+  }
+  box.innerHTML = note + ([...groups.values()].map((list) => {
+    const { char_name: c, item } = list[0];
+    const text = (x) => x.source === "starforce"
+      ? `스타포스 ${comma(x.n)}번 (성공 ${comma(x.success)}${x.destroyed ? ` · 파괴 ${comma(x.destroyed)}` : ""}) · 마지막 ★${x.last_star}`
+      : `${UP[x.source]} ${comma(x.n)}번${x.success ? ` (등급 상승 ${comma(x.success)})` : ""}`;
+    return `<div class="up-item"><div class="what">${esc(item)}<small>${esc(c)}</small>` + list.map((x) => {
+      const cat = x.source === "starforce" ? "스타포스" : "큐브·잠재";
+      const paid = total(state.rows.filter((r) => r.kind === "expense" && r.category === cat && r.item === item && (!r.char_name || r.char_name === c) && r.date.startsWith(state.month)));
+      return `<div class="up-line"><span>${text(x)}</span><span class="up-paid">${paid ? `${cat} 적은 메소 ${short(paid)}` : "적은 메소 없음"}</span>` +
+        `<button type="button" class="photo-btn" data-up="${esc(cat)}" data-char="${esc(c)}" data-item="${esc(item)}" data-memo="${esc(`${UP[x.source]} ${x.n}번`)}" data-date="${new Date(Date.parse(x.last_at) + 9 * 3600e3).toISOString().slice(0, 10)}">메소 적기</button></div>`;
+    }).join("") + `</div></div>`;
+  }).join("") || (d.never ? "" : `<div class="empty">받아 온 날에는 강화한 내역이 없어요.</div>`));
+}
+$("upgrades").onclick = (e) => {
+  const x = e.target.dataset;
+  if (x.up) writeFor(x.up, x.char, x.item, x.memo, x.date);
+};
+$("upSync").onclick = async () => { // 며칠씩 나눠 받으며 남은 날을 보여 줌
+  const month = state.month;
+  gearState.upBusy = true; gearState.upError = "";
+  drawUpgrades();
+  try {
+    for (let i = 0, before = Infinity; i < 12; i++) {
+      const d = await nx(`history&month=${month}&sync=1`);
+      gearState.up.set(month, d);
+      drawUpgrades();
+      if (!d.left || d.left >= before) break;
+      before = d.left;
+    }
+  } catch (e) { gearState.upError = why(e); }
+  gearState.upBusy = false;
+  showUpgrades();
+};
+
+// ── 연습용 데이터 (?demo) ───────────────────────
+function demoNexon(q) {
+  const g = (name, slot, star, grade, addGrade) => ({ name, slot, part: slot, star, scroll: 0, icon: "", grade, addGrade, opts: grade ? ["STR +12%", "STR +9%", "올스탯 +6%"] : [], addOpts: addGrade ? ["공격력 +10", "STR +4%"] : [] });
+  const now = [g("연습용 투핸드소드", "무기", 22, "레전드리", "유니크"), g("연습용 장갑", "장갑", 22, "레전드리", "에픽"), g("연습용 반지", "반지1", 17, "유니크", ""), g("연습용 망토", "망토", 0, "", "")];
+  const out = {
+    characters: { characters: [{ ocid: "demo1", name: "연베", world: "연습", job: "히어로", level: 285 }, { ocid: "demo2", name: "연습부캐", world: "연습", job: "비숍", level: 260 }] },
+    equipment: q.get("ocid") === "demo1" ? { preset: 1, now, presets: [now, now.slice(0, 2), []] } : { preset: 1, now: now.slice(2), presets: [now.slice(2), [], []] },
+    history: { never: false, left: q.get("sync") || q.get("month") !== today().slice(0, 7) ? 0 : 3, items: q.get("month") !== today().slice(0, 7) ? [] : [
+      { char_name: "연베", item: "연습용 장갑", source: "starforce", n: 41, success: 17, destroyed: 1, max_star: 22, last_star: 22, last_at: new Date().toISOString() },
+      { char_name: "연베", item: "연습용 투핸드소드", source: "potential", n: 23, success: 1, destroyed: 0, max_star: null, last_star: null, last_at: new Date().toISOString() }] },
+  };
+  return Promise.resolve(structuredClone(out[q.get("nexon")]));
+}
+
+// ── 시작: 주소의 열쇠(#key=)는 이 기기에 저장하고 주소창에서 지움 ──
+$("date").value = today();
+const given = new URLSearchParams(location.hash.slice(1)).get("key");
+if (given) history.replaceState(null, "", location.pathname + location.search);
+state.key = given || localStorage.getItem(KEY_NAME) || "";
+if (DEMO || state.key) load();
+else lock("A 컴퓨터에서 ‘가계부열기.bat’으로 열거나, 받아 둔 열쇠를 넣어 주세요.");
