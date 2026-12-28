@@ -89,6 +89,7 @@ const demoImages = new Map();
 const why = (e) => (e instanceof TypeError ? "인터넷 연결을 확인해 주세요" : e.message);
 
 function toRows(data) {
+  state.mvp = data.mvp || [];
   const mine = data.entries.map((e) => ({ ...e, date: e.entry_date }));
   const auto = data.collections.map((c) => ({
     id: `c${c.id}`, auto: true, world: WORLDS[0], date: c.entry_date, created_at: c.created_at,

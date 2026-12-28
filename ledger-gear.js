@@ -167,7 +167,25 @@ async function showUpgrades() {
   }
   drawUpgrades();
 }
+const mvpRate = (g) => ({ 실버: 3, 골드: 5, 다이아: 10, 레드: 10, 블랙: 10 })[g] || 0;
+function drawMvp() {
+  const list = state.mvp || [], now = list.find((m) => m.from_date <= today());
+  $("mvpNow").textContent = now ? `· 지금 ${now.grade}` : "· 아직 안 적음";
+  $("mvpList").innerHTML = list.map((m) => `<div class="g-row"><span>${m.from_date}부터 ${esc(m.grade)} (${mvpRate(m.grade)}% 할인)</span><button type="button" class="photo-btn" data-mvp="${m.from_date}">지우기</button></div>`).join("");
+}
+async function setMvp(from, grade) {
+  if (DEMO) return toast("연습용 화면이라 저장하지 않아요");
+  try {
+    await api("POST", null, `?nexon=mvp&from=${from}&grade=${encodeURIComponent(grade)}`);
+    gearState.up.clear();
+    await reloadRows();
+    toast(grade === "지우기" ? "지웠어요" : `${from}부터 ${grade}로 계산했어요`);
+  } catch (e) { toast(`저장하지 못했어요: ${why(e)}`); }
+}
+$("mvpForm").onsubmit = (e) => { e.preventDefault(); setMvp($("mvpFrom").value, $("mvpGrade").value); };
+$("mvpList").onclick = (e) => { if (e.target.dataset.mvp) setMvp(e.target.dataset.mvp, "지우기"); };
 function drawUpgrades() {
+  drawMvp();
   const box = $("upgrades"), d = gearState.up.get(state.month), btn = $("upSync");
   btn.hidden = !gearState.chars;
   btn.disabled = gearState.upBusy;
