@@ -18,7 +18,9 @@ const setupHtml = `<div class="setup"><p>연베 계정의 넥슨 API 키를 넣�
 
 // ── 템별로 들어간 메소 (판매는 빼고 지출만. 캐릭터를 안 적은 기록은 이름만 맞으면 포함) ──
 // 같은 이름의 템을 새로 샀으면, 마지막으로 산 날부터만 지금 템에 쓴 것으로 셈 (그 전은 예전 템)
-const nameRows = (char, item) => worldRows().filter((r) => r.kind === "expense" && r.item === item && (!r.char_name || r.char_name === char));
+// 이름만 같은 다른 템에 쓴 자동 계산 (날짜|캐릭터|템|항목): 템 합계에서만 빼고 그 달 지출에는 남김
+const OTHER_ITEM = ["2026-09-27|연베|에테르넬 시프반다나|큐브·잠재"].map((k) => `u${k}`);
+const nameRows = (char, item) => worldRows().filter((r) => !OTHER_ITEM.includes(r.id) && r.kind === "expense" && r.item === item && (!r.char_name || r.char_name === char));
 const boughtOn = (rows) => rows.filter((r) => r.category === "아이템 구매").reduce((d, r) => r.date > d ? r.date : d, "");
 const spentRows = (char, item) => { const rows = nameRows(char, item), from = boughtOn(rows); return rows.filter((r) => r.date >= from); };
 const total = (rows) => rows.reduce((s, r) => s + r.meso, 0);
