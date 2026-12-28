@@ -94,7 +94,15 @@ function toRows(data) {
     id: `c${c.id}`, auto: true, world: WORLDS[0], date: c.entry_date, created_at: c.created_at,
     kind: c.meso < 0 ? "expense" : "income", category: AUTO, meso: Math.abs(c.meso), memo: `${c.nickname} · 옮긴 ${short(Math.abs(c.gross))}에서 수수료 3% 뺌`,
   }));
-  return [...mine, ...auto].sort((a, b) => b.date.localeCompare(a.date) || Date.parse(b.created_at) - Date.parse(a.created_at));
+  const upgrades = (data.upgrades || []).map((u) => ({
+    ...u, id: `u${u.entry_date}|${u.char_name}|${u.item}|${u.category}`, auto: true, date: u.entry_date, kind: "expense", memo: `${comma(u.n)}번 · 자동 계산`,
+  }));
+  return [...mine, ...auto, ...upgrades].sort((a, b) => b.date.localeCompare(a.date) || Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
+async function reloadRows() { // 자동 계산한 강화 비용이 바뀌었을 때
+  state.rows = toRows(await api("GET"));
+  render();
 }
 
 async function load() {

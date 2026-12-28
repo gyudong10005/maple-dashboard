@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>메이플 가계부</title>
 <link rel="stylesheet" href="style.css?v=10">
-<link rel="stylesheet" href="ledger.css?v=3">
+<link rel="stylesheet" href="ledger.css?v=4">
 </head>
 <body>
 <div class="viz-root">
@@ -107,7 +107,7 @@
     <section class="card" id="upCard">
       <div class="card-head"><h2>강화 내역 <span class="sub" id="upMonth"></span></h2><button class="btn" id="upSync" type="button">넥슨에서 불러오기</button></div>
       <div id="upgrades"></div>
-      <p class="note">넥슨은 횟수와 결과만 알려 주고 쓴 메소는 알려 주지 않아요. [메소 적기]로 금액을 적으면 템별 합계에 들어가요. Data based on NEXON Open API</p>
+      <p class="note">쓴 메소는 장비 레벨·별·등급으로 자동 계산해 지출에 넣어요. MVP·PC방 할인은 넥슨이 알려 주지 않아 빠져 있어서, 할인을 받았다면 실제보다 조금 많게 나와요. 같은 날 같은 템의 금액을 직접 적으면 그 금액을 대신 써요. Data based on NEXON Open API</p>
     </section>
 
     <section class="card">
@@ -135,7 +135,7 @@
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="config.js?v=11"></script>
-<script src="ledger.js?v=3"></script>
-<script src="ledger-gear.js?v=2"></script>
+<script src="ledger.js?v=4"></script>
+<script src="ledger-gear.js?v=3"></script>
 </body>
 </html>

@@ -33,7 +33,8 @@ async function startGear() {
     return;
   }
   pickWorldChars(true);
-  showUpgrades();
+  await showUpgrades();
+  if (!DEMO && state.month === today().slice(0, 7) && gearState.up.get(state.month)?.left) syncUpgrades(); // 이번 달은 알아서 받아 둠
 }
 
 function pickWorldChars(keepForm = false) { // 보고 있는 월드의 캐릭터만 고르게
@@ -190,17 +191,30 @@ function drawUpgrades() {
       : `${UP[x.source]} ${comma(x.n)}번${x.success ? ` (등급 상승 ${comma(x.success)})` : ""}`;
     return `<div class="up-item"><div class="what">${esc(item)}<small>${esc(c)}</small>` + list.map((x) => {
       const cat = x.source === "starforce" ? "스타포스" : "큐브·잠재";
-      const paid = total(worldRows().filter((r) => r.kind === "expense" && r.category === cat && r.item === item && (!r.char_name || r.char_name === c) && r.date.startsWith(state.month)));
-      return `<div class="up-line"><span>${text(x)}</span><span class="up-paid">${paid ? `${cat} 적은 메소 ${short(paid)}` : "적은 메소 없음"}</span>` +
-        `<button type="button" class="photo-btn" data-up="${esc(cat)}" data-char="${esc(c)}" data-item="${esc(item)}" data-memo="${esc(`${UP[x.source]} ${x.n}번`)}" data-date="${new Date(Date.parse(x.last_at) + 9 * 3600e3).toISOString().slice(0, 10)}">메소 적기</button></div>`;
+      const paid = total(worldRows().filter((r) => !r.auto && r.kind === "expense" && r.category === cat && r.item === item && (!r.char_name || r.char_name === c) && r.date.startsWith(state.month)));
+      const cost = [x.cost || !x.unknown ? (x.cost ? `약 ${short(x.cost)}` : "메소 안 듦") : "", x.unknown ? `${comma(x.unknown)}번은 계산 못 함` : "", paid ? `직접 적은 ${cat} ${short(paid)}` : ""].filter(Boolean).join(" · ");
+      return `<div class="up-line"><span>${text(x)}</span><span class="up-paid">${cost}</span>` + (!x.unknown ? "" : !x.level ? `<button type="button" class="photo-btn" data-level="${esc(item)}">장비 레벨 적기</button>` :
+        `<button type="button" class="photo-btn" data-up="${esc(cat)}" data-char="${esc(c)}" data-item="${esc(item)}" data-memo="${esc(`${UP[x.source]} ${x.n}번`)}" data-date="${new Date(Date.parse(x.last_at) + 9 * 3600e3).toISOString().slice(0, 10)}">메소 적기</button>`) + `</div>`;
     }).join("") + `</div></div>`;
   }).join("") || (d.never ? "" : `<div class="empty">받아 온 날에는 강화한 내역이 없어요.</div>`));
 }
-$("upgrades").onclick = (e) => {
+$("upgrades").onclick = async (e) => {
   const x = e.target.dataset;
+  if (x.level) {
+    const v = prompt(`${x.level}의 착용 레벨을 숫자로 적어 주세요 (예: 160)`);
+    if (v === null) return;
+    if (!/^\d{1,3}$/.test(v.trim()) || +v < 1 || +v > 300) return toast("레벨을 160처럼 숫자로 적어 주세요");
+    try {
+      await api("POST", null, `?nexon=level&item=${encodeURIComponent(x.level)}&level=${+v}`);
+      gearState.up.clear();
+      await reloadRows();
+    } catch (err) { toast(`저장하지 못했어요: ${why(err)}`); }
+    return;
+  }
   if (x.up) writeFor(x.up, x.char, x.item, x.memo, x.date);
 };
-$("upSync").onclick = async () => { // 며칠씩 나눠 받으며 남은 날을 보여 줌
+$("upSync").onclick = syncUpgrades;
+async function syncUpgrades() { // 며칠씩 나눠 받으며 남은 날을 보여 줌
   const month = state.month;
   gearState.upBusy = true; gearState.upError = "";
   drawUpgrades();
@@ -214,8 +228,8 @@ $("upSync").onclick = async () => { // 며칠씩 나눠 받으며 남은 날을 
     }
   } catch (e) { gearState.upError = why(e); }
   gearState.upBusy = false;
-  showUpgrades();
-};
+  try { await reloadRows(); } catch (e) { gearState.upError = why(e); showUpgrades(); }
+}
 
 // ── 연습용 데이터 (?demo) ───────────────────────
 function demoNexon(q) {
@@ -225,8 +239,9 @@ function demoNexon(q) {
     characters: { characters: [{ ocid: "demo1", name: "연베", world: "엘리시움", tab: "엘리시움", job: "히어로", level: 285 }, { ocid: "demo2", name: "연습부캐", world: "챌린저스3", tab: "챌린저스", job: "비숍", level: 260 }] },
     equipment: q.get("ocid") === "demo1" ? { preset: 1, now, presets: [now, now.slice(0, 2), []] } : { preset: 1, now: now.slice(2), presets: [now.slice(2), [], []] },
     history: { never: false, left: q.get("sync") || q.get("month") !== today().slice(0, 7) ? 0 : 3, items: q.get("month") !== today().slice(0, 7) ? [] : [
-      { char_name: "연베", item: "연습용 장갑", source: "starforce", n: 41, success: 17, destroyed: 1, max_star: 22, last_star: 22, last_at: new Date().toISOString() },
-      { char_name: "연베", item: "연습용 투핸드소드", source: "potential", n: 23, success: 1, destroyed: 0, max_star: null, last_star: null, last_at: new Date().toISOString() }] },
+      { char_name: "연베", item: "연습용 장갑", source: "starforce", n: 41, success: 17, destroyed: 1, max_star: 22, last_star: 22, last_at: new Date().toISOString(), level: 160, cost: 1234567800, unknown: 0 },
+      { char_name: "연베", item: "연습용 목걸이", source: "starforce", n: 8, success: 8, destroyed: 0, max_star: 8, last_star: 8, last_at: new Date().toISOString(), level: null, cost: 0, unknown: 8 },
+      { char_name: "연베", item: "연습용 투핸드소드", source: "potential", n: 23, success: 1, destroyed: 0, max_star: null, last_star: null, last_at: new Date().toISOString(), level: 200, cost: 879750000, unknown: 0 }] },
   };
   return Promise.resolve(structuredClone(out[q.get("nexon")]));
 }
