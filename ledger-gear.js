@@ -7,7 +7,7 @@ const SECRETS_URL = "https://supabase.com/dashboard/project/ibcxhqinilpftkxxkils
 const UP = { starforce: "스타포스", cube: "큐브", potential: "잠재 재설정" };
 const gearState = {
   // all = 두 월드 전체, chars = 보고 있는 월드
-  all: null, chars: null, char: null, data: new Map(), tab: "now", error: "", noKey: false,
+  all: null, chars: null, char: null, data: new Map(), tab: "now", error: "", noKey: false, stale: false,
   up: new Map(), upBusy: false, upError: "",
 };
 const nx = (q) => api("GET", null, `?nexon=${q}`);
@@ -30,7 +30,8 @@ const total = (rows) => rows.reduce((s, r) => s + r.meso, 0);
 async function startGear() {
   gearState.error = ""; gearState.noKey = false; gearState.data.clear(); gearState.up.clear();
   try {
-    gearState.all = (await nx("characters")).characters;
+    const c = await nx("characters");
+    gearState.all = c.characters; gearState.stale = !!c.stale;
   } catch (e) {
     gearState.all = gearState.chars = null;
     gearState.noKey = e.code === "no_key";
@@ -40,7 +41,7 @@ async function startGear() {
   }
   pickWorldChars(true);
   await showUpgrades();
-  if (!DEMO && state.month === today().slice(0, 7) && gearState.up.get(state.month)?.left) syncUpgrades(); // 이번 달은 알아서 받아 둠
+  if (!DEMO && !gearState.stale && state.month === today().slice(0, 7) && gearState.up.get(state.month)?.left) syncUpgrades(); // 이번 달은 알아서 받아 둠
 }
 
 function pickWorldChars(keepForm = false) { // 보고 있는 월드의 캐릭터만 고르게
@@ -92,18 +93,20 @@ function renderGear() {
     box.innerHTML = gearState.noKey ? setupHtml : `<div class="empty">${gearState.error ? esc(gearState.error) : "장비를 불러오는 중…"}</div>`;
     return;
   }
-  const tabs = [["now", "장착 중"], ...d.presets.map((p, i) => [i, `프리셋 ${i + 1}`]).filter(([i]) => d.presets[i].length)];
+  const tabs = [["now", "장착 중"], ...d.presets.map((p, i) => [i, d.partial ? "다른 프리셋 템" : `프리셋 ${i + 1}`]).filter(([i]) => d.presets[i].length)];
   if (!tabs.some(([k]) => k === gearState.tab)) gearState.tab = "now";
   $("presets").innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${gearState.tab === k}">${l}</button>`).join("");
   const list = gearState.tab === "now" ? d.now : d.presets[gearState.tab];
   const sum = total([...new Set(list.map((i) => i.name))].flatMap((n) => spentRows(gearState.char.name, n)));
-  box.innerHTML = `<p class="gear-sum">이 장비들에 적힌 메소 <b>${short(sum)}</b></p>` + (list.length ? `<div class="gear-grid">` + list.map((i, n) => {
+  const old = d.stale ? `<p class="note gear-old"><b>${when(d.at)}에 받아 둔 장비예요.</b> ${esc(d.stale)}${d.partial ? ". 그림과 옵션은 넥슨에서 다시 받으면 채워져요" : ""}</p>` : "";
+  box.innerHTML = old + `<p class="gear-sum">이 장비들에 적힌 메소 <b>${short(sum)}</b></p>` + (list.length ? `<div class="gear-grid">` + list.map((i, n) => {
     const spent = total(spentRows(gearState.char.name, i.name));
     return `<button type="button" class="gear-item" data-gear="${n}">${icon(i)}` +
-      `<span class="g-main"><span class="g-name">${esc(i.name)}</span><small>${esc(i.slot)}${i.star ? ` · ★${i.star}` : ""}${i.grade ? ` · ${esc(i.grade)}` : ""}${i.addGrade ? ` / 에디 ${esc(i.addGrade)}` : ""}</small></span>` +
+      `<span class="g-main"><span class="g-name">${esc(i.name)}</span><small>${[esc(i.slot), i.star ? `★${i.star}` : "", i.grade ? `${esc(i.grade)}${i.addGrade ? ` / 에디 ${esc(i.addGrade)}` : ""}` : ""].filter(Boolean).join(" · ")}</small></span>` +
       `<span class="g-cost">${spent ? short(spent) : "–"}</span></button>`;
   }).join("") + `</div>` : `<div class="empty">장착한 장비가 없어요.</div>`);
 }
+const when = (t) => new Date(t).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
 const icon = (i) => /^https:\/\/open\.api\.nexon\.com\//.test(i.icon || "") ? `<img src="${esc(i.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="no-icon"></span>`;
 
 // ── 게임 속 장비 창 모양 ───────────────────────
@@ -124,7 +127,7 @@ function tooltip(i) {
   return `<div class="eq ${g}">` + (i.star ? `<div class="eq-stars" role="img" aria-label="스타포스 ${i.star}성">${fives}</div>` : "") +
     `<div class="eq-name">${esc(i.soul ? `${i.soul.replace(/ 소울( 적용)?$/, "")} ` : "")}${esc(i.name)}${i.scroll ? ` (+${i.scroll})` : ""}</div>` + (i.grade ? `<div class="eq-grade">(${esc(i.grade)} 아이템)</div>` : "") +
     `<div class="eq-top"><div class="eq-icon">${icon(i)}</div>${i.level ? `<span>착용 레벨 ${i.level}</span>` : ""}</div>` +
-    `<div class="eq-stats"><div>장비분류 : ${esc(i.part)}</div>${(i.stats || []).filter(([k]) => !["max_mp", "armor"].includes(k)).map(stat).join("")}` +
+    `<div class="eq-stats">${i.part ? `<div>장비분류 : ${esc(i.part)}</div>` : ""}${(i.stats || []).filter(([k]) => !["max_mp", "armor"].includes(k)).map(stat).join("")}` +
     (i.cut < 255 ? `<div class="s-cut">가위 사용 가능 횟수 : ${i.cut}회</div>` : "") + `</div>` +
     pot("잠재옵션", i.grade, i.opts) + pot("에디셔널 잠재옵션", i.addGrade, i.addOpts) +
     (i.soulOpt ? `<div class="eq-pot"><div class="s-cut">${esc(i.soulOpt)}</div></div>` : "") +

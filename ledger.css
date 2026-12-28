@@ -92,6 +92,7 @@
 .viz-root select:focus-visible, .gear-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 #presets { margin-bottom: 10px; }
 .gear-sum { margin: 0 0 10px; color: var(--text-secondary); font-size: 13px; }
+.gear-old { margin: 0 0 10px; }
 .gear-sum b { color: var(--text-primary); }
 .gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 0 20px; }
 .gear-item { display: flex; align-items: center; gap: 10px; min-width: 0; text-align: left; font: inherit; color: var(--text-primary); background: none; border: 0; border-bottom: 1px solid var(--grid); padding: 8px 2px; cursor: pointer; }
