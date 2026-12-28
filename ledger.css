@@ -115,3 +115,7 @@
 .setup ol { padding-left: 20px; margin: 6px 0; }
 .setup li { margin: 4px 0; }
 .setup a { color: var(--accent); }
+
+.worlds button { padding: 7px 16px; }
+.worlds button[aria-pressed="true"] { background: #1757ac; color: #fff; }
+#formWorld { font-weight: 400; margin-left: 4px; }

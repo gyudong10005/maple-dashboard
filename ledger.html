@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>메이플 가계부</title>
 <link rel="stylesheet" href="style.css?v=10">
-<link rel="stylesheet" href="ledger.css?v=2">
+<link rel="stylesheet" href="ledger.css?v=3">
 </head>
 <body>
 <div class="viz-root">
@@ -33,6 +33,7 @@
 
   <main id="main" hidden>
     <div class="filters">
+      <div class="seg worlds" id="worlds" role="group" aria-label="월드"></div>
       <div class="month-nav">
         <button class="btn icon" id="prevMonth" type="button" aria-label="이전 달">‹</button>
         <b id="monthLabel"></b>
@@ -44,7 +45,7 @@
     <section class="tiles" id="tiles"></section>
 
     <section class="card" id="formCard">
-      <div class="card-head"><h2 id="formTitle">기록하기</h2></div>
+      <div class="card-head"><h2><span id="formTitle">기록하기</span> <span class="sub" id="formWorld"></span></h2></div>
       <form id="form" autocomplete="off">
         <div class="seg kinds" id="kinds" role="group" aria-label="수익 또는 지출"></div>
         <div class="field">
@@ -120,7 +121,7 @@
         <div class="chips" id="listFilter" role="group" aria-label="기록 거르기"></div>
       </div>
       <div id="list"></div>
-      <p class="note">‘부주 회수’는 디스코드 /회수 기록에서 수수료 3%를 빼고(×0.97) 자동으로 들어와요. 여기서는 고칠 수 없어요.</p>
+      <p class="note">‘부주 회수’는 디스코드 /회수 기록에서 수수료 3%를 빼고(×0.97) 엘리시움에 자동으로 들어와요. 여기서는 고칠 수 없어요.</p>
     </section>
   </main>
 </div>
@@ -134,7 +135,7 @@
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="config.js?v=11"></script>
-<script src="ledger.js?v=2"></script>
-<script src="ledger-gear.js?v=1"></script>
+<script src="ledger.js?v=3"></script>
+<script src="ledger-gear.js?v=2"></script>
 </body>
 </html>

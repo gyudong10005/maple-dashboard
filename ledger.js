@@ -16,6 +16,8 @@ const CATS = {
   expense: ["스타포스", "큐브·잠재", "아이템 구매", "조각 구매", "소모품", "기타 지출"],
 };
 
+const WORLDS = ["엘리시움", "챌린저스"];
+const WORLD_NAME = "maple-ledger-world";
 const TRADE = ["아이템 구매", "아이템 판매"];        // 아이템 이름이 꼭 필요한 항목
 const ITEM = [...TRADE, "스타포스", "큐브·잠재"]; // 아이템 이름과 캡처 사진을 받는 항목
 
@@ -28,6 +30,7 @@ const moveMonth = (ym, n) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) 
 const dayLabel = (key) => `${+key.slice(5, 7)}월 ${+key.slice(8)}일 (${WD[weekday(key)]})`;
 
 const state = {
+  world: WORLDS.includes(localStorage.getItem(WORLD_NAME)) ? localStorage.getItem(WORLD_NAME) : WORLDS[0],
   key: "", rows: [], month: today().slice(0, 7), day: null, filter: "all",
   kind: "expense", cat: CATS.expense[0], custom: false, editing: null,
   img: null, // 붙인 사진 {id, blob(새로 붙였을 때만), url}
@@ -88,7 +91,7 @@ const why = (e) => (e instanceof TypeError ? "인터넷 연결을 확인해 주�
 function toRows(data) {
   const mine = data.entries.map((e) => ({ ...e, date: e.entry_date }));
   const auto = data.collections.map((c) => ({
-    id: `c${c.id}`, auto: true, date: c.entry_date, created_at: c.created_at,
+    id: `c${c.id}`, auto: true, world: WORLDS[0], date: c.entry_date, created_at: c.created_at,
     kind: c.meso < 0 ? "expense" : "income", category: AUTO, meso: Math.abs(c.meso), memo: `${c.nickname} · 옮긴 ${short(Math.abs(c.gross))}에서 수수료 3% 뺌`,
   }));
   return [...mine, ...auto].sort((a, b) => b.date.localeCompare(a.date) || Date.parse(b.created_at) - Date.parse(a.created_at));
@@ -130,7 +133,8 @@ function sum(rows) {
   r.net = r.income - r.expense;
   return r;
 }
-const inMonth = (ym) => state.rows.filter((r) => r.date.startsWith(ym));
+const worldRows = () => state.rows.filter((r) => r.world === state.world); // 월드마다 메소가 따로라 섞지 않음
+const inMonth = (ym) => worldRows().filter((r) => r.date.startsWith(ym));
 function byDay(rows) {
   const m = new Map();
   for (const r of rows) {
@@ -144,6 +148,7 @@ function byDay(rows) {
 function render() {
   const rows = inMonth(state.month);
   $("monthLabel").textContent = `${state.month.slice(0, 4)}년 ${+state.month.slice(5)}월`;
+  $("worlds").innerHTML = WORLDS.map((w) => `<button type="button" data-world="${w}" aria-pressed="${state.world === w}">${w}</button>`).join("");
   $("thisMonth").hidden = state.month === today().slice(0, 7);
   renderTiles(rows);
   renderDaily(rows);
@@ -156,7 +161,7 @@ function render() {
 }
 
 function renderTiles(rows) {
-  const now = sum(rows), prev = sum(inMonth(moveMonth(state.month, -1))), all = sum(state.rows);
+  const now = sum(rows), prev = sum(inMonth(moveMonth(state.month, -1))), all = sum(worldRows());
   const tiles = [
     ["수익", short(now.income), `지난달 ${short(prev.income)}`, "in"],
     ["지출", short(now.expense), `지난달 ${short(prev.expense)}`, "out"],
@@ -274,6 +279,7 @@ function catList(kind) { // 기본 항목 + 전에 직접 적었던 항목
 }
 function renderForm() {
   $("formTitle").textContent = state.editing ? "기록 고치기" : "기록하기";
+  $("formWorld").textContent = state.world;
   $("submit").textContent = state.editing ? "고친 내용 저장" : "저장";
   $("cancelEdit").hidden = !state.editing;
   $("kinds").innerHTML = ["expense", "income"].map((k) =>
@@ -370,7 +376,7 @@ function toast(text, label, action) {
   toastTimer = setTimeout(() => { t.hidden = true; }, label ? 10000 : 3000);
 }
 
-const payload = (r) => ({ id: r.id, kind: r.kind, category: r.category, meso: r.meso, entry_date: r.date, memo: r.memo, item: r.item || "", char_name: r.char_name || "", image: r.image || null });
+const payload = (r) => ({ id: r.id, kind: r.kind, category: r.category, meso: r.meso, entry_date: r.date, memo: r.memo, item: r.item || "", char_name: r.char_name || "", world: r.world, image: r.image || null });
 function putRow(row) { // 화면에 바로 반영
   state.rows = [row, ...state.rows.filter((r) => r.id !== row.id)]
     .sort((a, b) => b.date.localeCompare(a.date) || Date.parse(b.created_at) - Date.parse(a.created_at));
@@ -389,7 +395,7 @@ $("form").onsubmit = async (e) => {
   $("formErr").textContent = err;
   if (err) return;
   const old = state.rows.find((r) => r.id === state.editing);
-  const row = { id: old ? old.id : state.newId, kind: state.kind, category, meso, date, memo: $("memo").value.trim(), item: hasItem() ? $("item").value.trim() : "", char_name: hasItem() && $("item").value.trim() ? $("charSel").value : "", image: (hasItem() && state.img?.id) || null, created_at: old ? old.created_at : new Date().toISOString() };
+  const row = { id: old ? old.id : state.newId, world: old ? old.world : state.world, kind: state.kind, category, meso, date, memo: $("memo").value.trim(), item: hasItem() ? $("item").value.trim() : "", char_name: hasItem() && $("item").value.trim() ? $("charSel").value : "", image: (hasItem() && state.img?.id) || null, created_at: old ? old.created_at : new Date().toISOString() };
   $("submit").disabled = $("cancelEdit").disabled = true;
   try {
     if (row.image && state.img.blob) await sendImage(row.image, state.img.blob);
@@ -469,6 +475,15 @@ $("calendar").onclick = (e) => {
   render();
   document.querySelector(`[data-day="${day}"]`).focus({ preventScroll: true });
 };
+$("worlds").onclick = (e) => {
+  const w = e.target.dataset.world;
+  if (!w || w === state.world) return;
+  localStorage.setItem(WORLD_NAME, w);
+  state.world = w; state.day = null;
+  resetForm(); // 적던 금액이 다른 월드에 저장되지 않게 비움
+  pickWorldChars();
+  render();
+};
 const goMonth = (ym) => { state.month = ym; state.day = null; render(); };
 $("prevMonth").onclick = () => goMonth(moveMonth(state.month, -1));
 $("nextMonth").onclick = () => goMonth(moveMonth(state.month, 1));
@@ -493,12 +508,12 @@ function demoApi(method, body, query) {
   if (query.startsWith("?nexon=")) return demoNexon(new URLSearchParams(query));
   if (!demo) {
     const at = (back) => new Date(Date.now() + 9 * 3600e3 - back * 86400e3).toISOString().slice(0, 10);
-    const e = (back, kind, category, eok, memo = "", item = "", char_name = "") => ({ item, char_name, image: null, id: crypto.randomUUID(), kind, category, meso: Math.round(eok * 1e8), entry_date: at(back), memo, created_at: `${at(back)}T03:00:00Z` });
+    const e = (back, kind, category, eok, memo = "", item = "", char_name = "", world = WORLDS[0]) => ({ item, char_name, world, image: null, id: crypto.randomUUID(), kind, category, meso: Math.round(eok * 1e8), entry_date: at(back), memo, created_at: `${at(back)}T03:00:00Z` });
     demo = {
       entries: [
         e(0, "expense", "소모품", .35), e(1, "income", "보스 결정석", 14.2, "주간 보스"), e(2, "expense", "스타포스", 9.7, "22성", "연습용 장갑", "연베"),
         e(4, "income", "아이템 판매", 6.5, "", "연습용 반지"), e(6, "expense", "큐브·잠재", 4.1), e(8, "income", "보스 결정석", 13.6), e(9, "expense", "아이템 구매", 7, "", "연습용 투핸드소드", "연베"),
-        e(13, "expense", "조각 구매", 2.4), e(33, "income", "보스 결정석", 12.8), e(36, "expense", "스타포스", 15.3),
+        e(13, "expense", "조각 구매", 2.4), e(5, "income", "보스 결정석", 3.3, "챌린저스 연습", "", "", WORLDS[1]), e(33, "income", "보스 결정석", 12.8), e(36, "expense", "스타포스", 15.3),
       ],
       collections: [3, 11, 30].map((b, i) => ({ id: i + 1, nickname: "연습 캐릭터", meso: [1132081067, 950032126, 818000000][i], created_at: `${at(b)}T03:00:00Z`, entry_date: at(b) })).map((c) => ({ ...c, gross: c.meso, meso: Math.trunc(c.meso * 97 / 100) })),
     };

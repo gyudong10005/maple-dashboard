@@ -6,7 +6,8 @@ const CHAR_NAME = "maple-ledger-char";
 const SECRETS_URL = "https://supabase.com/dashboard/project/ibcxhqinilpftkxxkils/functions/secrets";
 const UP = { starforce: "스타포스", cube: "큐브", potential: "잠재 재설정" };
 const gearState = {
-  chars: null, char: null, data: new Map(), tab: "now", error: "", noKey: false,
+  // all = 두 월드 전체, chars = 보고 있는 월드
+  all: null, chars: null, char: null, data: new Map(), tab: "now", error: "", noKey: false,
   up: new Map(), upBusy: false, upError: "",
 };
 const nx = (q) => api("GET", null, `?nexon=${q}`);
@@ -16,33 +17,40 @@ const setupHtml = `<div class="setup"><p>연베 계정의 넥슨 API 키를 넣�
 <li>이 페이지에서 [새로고침]을 눌러요.</li></ol></div>`;
 
 // ── 템별로 들어간 메소 (판매는 빼고 지출만. 캐릭터를 안 적은 기록은 이름만 맞으면 포함) ──
-const spentRows = (char, item) => state.rows.filter((r) => r.kind === "expense" && r.item === item && (!r.char_name || r.char_name === char));
+const spentRows = (char, item) => worldRows().filter((r) => r.kind === "expense" && r.item === item && (!r.char_name || r.char_name === char));
 const total = (rows) => rows.reduce((s, r) => s + r.meso, 0);
 
 // ── 캐릭터와 장비 ─────────────────────────────
 async function startGear() {
   gearState.error = ""; gearState.noKey = false; gearState.data.clear(); gearState.up.clear();
   try {
-    gearState.chars = (await nx("characters")).characters;
+    gearState.all = (await nx("characters")).characters;
   } catch (e) {
-    gearState.chars = null;
+    gearState.all = gearState.chars = null;
     gearState.noKey = e.code === "no_key";
     gearState.error = why(e);
     renderGear(); showUpgrades();
     return;
   }
-  const saved = localStorage.getItem(CHAR_NAME);
-  gearState.char = gearState.chars.find((c) => c.name === saved) || gearState.chars.find((c) => c.name === "연베") || gearState.chars[0];
-  const options = gearState.chars.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} · Lv.${c.level} ${esc(c.job || "")}</option>`).join("");
-  $("gearChar").innerHTML = options;
-  $("gearChar").value = gearState.char.name;
-  $("gearChar").hidden = false;
-  const keep = $("charSel").value;
-  $("charSel").innerHTML = `<option value="">고르지 않음</option>${options}`;
-  setFormChar(keep || (state.editing ? "" : gearState.char.name));
-  $("charField").hidden = false;
+  pickWorldChars(true);
   showUpgrades();
-  await loadGear(gearState.char);
+}
+
+function pickWorldChars(keepForm = false) { // 보고 있는 월드의 캐릭터만 고르게
+  if (!gearState.all) return;
+  gearState.chars = gearState.all.filter((c) => c.tab === state.world);
+  gearState.error = "";
+  const saved = localStorage.getItem(CHAR_NAME + state.world);
+  gearState.char = gearState.chars.find((c) => c.name === saved) || gearState.chars.find((c) => c.name === "연베") || gearState.chars[0] || null;
+  const options = gearState.chars.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} · Lv.${c.level} ${esc(c.job || "")}${c.world === c.tab ? "" : ` · ${esc(c.world)}`}</option>`).join("");
+  $("gearChar").innerHTML = options;
+  $("gearChar").value = gearState.char?.name || "";
+  $("gearChar").hidden = !gearState.char;
+  const keep = keepForm ? $("charSel").value : "";
+  $("charSel").innerHTML = `<option value="">고르지 않음</option>${options}`;
+  setFormChar(keep || (state.editing ? "" : gearState.char?.name || ""));
+  $("charField").hidden = false;
+  if (gearState.char) loadGear(gearState.char); else { gearState.error = "이 월드에 캐릭터가 없어요."; renderGear(); }
 }
 
 async function loadGear(char) {
@@ -138,7 +146,7 @@ $("presets").onclick = (e) => {
 $("gearChar").onchange = (e) => {
   gearState.char = gearState.chars.find((c) => c.name === e.target.value);
   gearState.error = "";
-  localStorage.setItem(CHAR_NAME, gearState.char.name);
+  localStorage.setItem(CHAR_NAME + state.world, gearState.char.name);
   if (!state.editing) setFormChar(gearState.char.name);
   loadGear(gearState.char);
 };
@@ -168,7 +176,9 @@ function drawUpgrades() {
     : d?.left ? `<p class="note">${gearState.upBusy ? `받는 중… ${d.left}일 남음` : `아직 받지 않은 날이 ${d.left}일 있어요. [넥슨에서 불러오기]를 눌러 주세요.`}</p>` : "";
   if (!d) { box.innerHTML = note || `<div class="empty">불러오는 중…</div>`; return; }
   const groups = new Map(); // 캐릭터+아이템으로 묶기
+  const here = new Set(gearState.chars.map((c) => c.name));
   for (const x of d.items) {
+    if (!here.has(x.char_name)) continue;
     const k = `${x.char_name}\n${x.item}`;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(x);
@@ -180,7 +190,7 @@ function drawUpgrades() {
       : `${UP[x.source]} ${comma(x.n)}번${x.success ? ` (등급 상승 ${comma(x.success)})` : ""}`;
     return `<div class="up-item"><div class="what">${esc(item)}<small>${esc(c)}</small>` + list.map((x) => {
       const cat = x.source === "starforce" ? "스타포스" : "큐브·잠재";
-      const paid = total(state.rows.filter((r) => r.kind === "expense" && r.category === cat && r.item === item && (!r.char_name || r.char_name === c) && r.date.startsWith(state.month)));
+      const paid = total(worldRows().filter((r) => r.kind === "expense" && r.category === cat && r.item === item && (!r.char_name || r.char_name === c) && r.date.startsWith(state.month)));
       return `<div class="up-line"><span>${text(x)}</span><span class="up-paid">${paid ? `${cat} 적은 메소 ${short(paid)}` : "적은 메소 없음"}</span>` +
         `<button type="button" class="photo-btn" data-up="${esc(cat)}" data-char="${esc(c)}" data-item="${esc(item)}" data-memo="${esc(`${UP[x.source]} ${x.n}번`)}" data-date="${new Date(Date.parse(x.last_at) + 9 * 3600e3).toISOString().slice(0, 10)}">메소 적기</button></div>`;
     }).join("") + `</div></div>`;
@@ -212,7 +222,7 @@ function demoNexon(q) {
   const g = (name, slot, star, grade, addGrade) => ({ name, slot, part: slot, star, scroll: 0, icon: "", grade, addGrade, opts: grade ? ["STR +12%", "STR +9%", "올스탯 +6%"] : [], addOpts: addGrade ? ["공격력 +10", "STR +4%"] : [] });
   const now = [g("연습용 투핸드소드", "무기", 22, "레전드리", "유니크"), g("연습용 장갑", "장갑", 22, "레전드리", "에픽"), g("연습용 반지", "반지1", 17, "유니크", ""), g("연습용 망토", "망토", 0, "", "")];
   const out = {
-    characters: { characters: [{ ocid: "demo1", name: "연베", world: "연습", job: "히어로", level: 285 }, { ocid: "demo2", name: "연습부캐", world: "연습", job: "비숍", level: 260 }] },
+    characters: { characters: [{ ocid: "demo1", name: "연베", world: "엘리시움", tab: "엘리시움", job: "히어로", level: 285 }, { ocid: "demo2", name: "연습부캐", world: "챌린저스3", tab: "챌린저스", job: "비숍", level: 260 }] },
     equipment: q.get("ocid") === "demo1" ? { preset: 1, now, presets: [now, now.slice(0, 2), []] } : { preset: 1, now: now.slice(2), presets: [now.slice(2), [], []] },
     history: { never: false, left: q.get("sync") || q.get("month") !== today().slice(0, 7) ? 0 : 3, items: q.get("month") !== today().slice(0, 7) ? [] : [
       { char_name: "연베", item: "연습용 장갑", source: "starforce", n: 41, success: 17, destroyed: 1, max_star: 22, last_star: 22, last_at: new Date().toISOString() },
