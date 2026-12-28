@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>메이플 가계부</title>
 <link rel="stylesheet" href="style.css?v=10">
-<link rel="stylesheet" href="ledger.css?v=6">
+<link rel="stylesheet" href="ledger.css?v=7">
 </head>
 <body>
 <div class="viz-root">
@@ -104,9 +104,9 @@
       <p class="note">Data based on NEXON Open API · 게임에서 바꾼 장비는 평균 15분 뒤에 보여요.</p>
     </section>
 
-    <section class="card" id="upCard">
-      <div class="card-head"><h2>강화 내역 <span class="sub" id="upMonth"></span></h2><button class="btn" id="upSync" type="button">넥슨에서 불러오기</button></div>
-      <div id="upgrades"></div>
+    <section class="card" id="starCard">
+      <div class="card-head"><h2>스타포스 내역 <span class="sub up-month"></span></h2><button class="btn up-sync" type="button">넥슨에서 불러오기</button></div>
+      <div id="starUps"></div>
       <details class="mvp"><summary>MVP 등급 <span id="mvpNow"></span></summary>
         <div id="mvpList"></div>
         <form id="mvpForm"><input type="date" id="mvpFrom" aria-label="언제부터" required> 부터
@@ -114,7 +114,13 @@
           <button class="btn" type="submit">저장</button></form>
         <p class="note">등급이 바뀐 날마다 하나씩 적으면 그 기간의 스타포스 비용에 할인이 들어가요. 할인은 17성까지예요.</p>
       </details>
-      <p class="note">쓴 메소는 장비 레벨·별·등급으로 자동 계산해 지출에 넣어요. PC방 할인은 넥슨이 알려 주지 않아 빠져 있어요. 같은 날 같은 템의 금액을 직접 적으면 그 금액을 대신 써요. Data based on NEXON Open API</p>
+      <p class="note">쓴 메소는 장비 레벨과 별로 자동 계산해 지출에 넣어요. PC방 할인은 넥슨이 알려 주지 않아 빠져 있어요. 같은 날 같은 템의 금액을 직접 적으면 그 금액을 대신 써요. Data based on NEXON Open API</p>
+    </section>
+
+    <section class="card" id="cubeCard">
+      <div class="card-head"><h2>큐브·잠재 내역 <span class="sub up-month"></span></h2><button class="btn up-sync" type="button">넥슨에서 불러오기</button></div>
+      <div id="cubeUps"></div>
+      <p class="note">잠재 재설정은 장비 레벨과 등급으로, 큐브는 감정 비용으로 자동 계산해 지출에 넣어요. 같은 날 같은 템의 금액을 직접 적으면 그 금액을 대신 써요. Data based on NEXON Open API</p>
     </section>
 
     <section class="card">
@@ -143,6 +149,6 @@
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="config.js?v=11"></script>
 <script src="ledger.js?v=6"></script>
-<script src="ledger-gear.js?v=4"></script>
+<script src="ledger-gear.js?v=5"></script>
 </body>
 </html>

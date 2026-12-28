@@ -160,7 +160,7 @@ $("charSel").onchange = () => {
 // ── 강화 내역 (보고 있는 달) ────────────────────
 async function showUpgrades() {
   const month = state.month;
-  $("upMonth").textContent = `${+month.slice(5)}월`;
+  for (const m of document.querySelectorAll(".up-month")) m.textContent = `${+month.slice(5)}월`;
   if (gearState.chars && !gearState.up.has(month) && !gearState.upBusy) {
     gearState.up.set(month, null);
     try { gearState.up.set(month, await nx(`history&month=${month}`)); } catch (e) { gearState.up.delete(month); gearState.upError = why(e); drawUpgrades(); return; }
@@ -186,37 +186,45 @@ $("mvpForm").onsubmit = (e) => { e.preventDefault(); setMvp($("mvpFrom").value, 
 $("mvpList").onclick = (e) => { if (e.target.dataset.mvp) setMvp(e.target.dataset.mvp, "지우기"); };
 function drawUpgrades() {
   drawMvp();
-  const box = $("upgrades"), d = gearState.up.get(state.month), btn = $("upSync");
-  btn.hidden = !gearState.chars;
-  btn.disabled = gearState.upBusy;
-  btn.textContent = gearState.upBusy ? "불러오는 중…" : "넥슨에서 불러오기";
-  if (!gearState.chars) { box.innerHTML = gearState.noKey ? `<div class="empty">넥슨 API 키를 넣으면 볼 수 있어요.</div>` : `<div class="empty">${esc(gearState.error || "불러오는 중…")}</div>`; return; }
+  for (const b of document.querySelectorAll(".up-sync")) {
+    b.hidden = !gearState.chars;
+    b.disabled = gearState.upBusy;
+    b.textContent = gearState.upBusy ? "불러오는 중…" : "넥슨에서 불러오기";
+  }
+  drawUpgradeCard($("starUps"), "스타포스", (x) => x.source === "starforce");
+  drawUpgradeCard($("cubeUps"), "큐브·잠재", (x) => x.source !== "starforce");
+}
+function drawUpgradeCard(box, cat, mine) {
+  const d = gearState.up.get(state.month);
+  if (!gearState.chars) { box.innerHTML = `<div class="empty">${gearState.noKey ? "넥슨 API 키를 넣으면 볼 수 있어요." : esc(gearState.error || "불러오는 중…")}</div>`; return; }
   const note = gearState.upError ? `<p class="err">${esc(gearState.upError)}</p>`
     : d?.left ? `<p class="note">${gearState.upBusy ? `받는 중… ${d.left}일 남음` : `아직 받지 않은 날이 ${d.left}일 있어요. [넥슨에서 불러오기]를 눌러 주세요.`}</p>` : "";
   if (!d) { box.innerHTML = note || `<div class="empty">불러오는 중…</div>`; return; }
-  const groups = new Map(); // 캐릭터+아이템으로 묶기
   const here = new Set(gearState.chars.map((c) => c.name));
-  for (const x of d.items) {
-    if (!here.has(x.char_name)) continue;
+  const items = d.items.filter((x) => mine(x) && here.has(x.char_name));
+  const count = (k) => items.reduce((n, x) => n + x[k], 0);
+  const spent = worldRows().filter((r) => r.kind === "expense" && r.category === cat && r.date.startsWith(state.month));
+  const groups = new Map(); // 캐릭터+아이템으로 묶기
+  for (const x of items) {
     const k = `${x.char_name}\n${x.item}`;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(x);
   }
-  box.innerHTML = note + ([...groups.values()].map((list) => {
+  const star = cat === "스타포스", up = star ? "성공" : "등급 상승";
+  const head = items.length ? `<p class="up-sum">이 달에 쓴 메소 <b>${short(total(spent))}</b><small>${comma(count("n"))}번 · ${up} ${comma(count("success"))}${star ? ` · 파괴 ${comma(count("destroyed"))}` : ""}</small></p>` : "";
+  box.innerHTML = note + head + ([...groups.values()].map((list) => {
     const { char_name: c, item } = list[0];
-    const text = (x) => x.source === "starforce"
-      ? `스타포스 ${comma(x.n)}번 (성공 ${comma(x.success)}${x.destroyed ? ` · 파괴 ${comma(x.destroyed)}` : ""}) · 마지막 ★${x.last_star}`
-      : `${UP[x.source]} ${comma(x.n)}번${x.success ? ` (등급 상승 ${comma(x.success)})` : ""}`;
-    return `<div class="up-item"><div class="what">${esc(item)}<small>${esc(c)}</small>` + list.map((x) => {
-      const cat = x.source === "starforce" ? "스타포스" : "큐브·잠재";
-      const paid = total(worldRows().filter((r) => !r.auto && r.kind === "expense" && r.category === cat && r.item === item && (!r.char_name || r.char_name === c) && r.date.startsWith(state.month)));
-      const cost = [x.cost || !x.unknown ? (x.cost ? `약 ${short(x.cost)}` : "메소 안 듦") : "", x.unknown ? `${comma(x.unknown)}번은 계산 못 함` : "", paid ? `직접 적은 ${cat} ${short(paid)}` : ""].filter(Boolean).join(" · ");
-      return `<div class="up-line"><span>${text(x)}</span><span class="up-paid">${cost}</span>` + (!x.unknown ? "" : !x.level ? `<button type="button" class="photo-btn" data-level="${esc(item)}">장비 레벨 적기</button>` :
+    const paid = total(spent.filter((r) => !r.auto && r.item === item && (!r.char_name || r.char_name === c)));
+    return `<div class="up-item"><div class="what">${esc(item)}<small>${esc(c)}</small>` + list.map((x, i) => {
+      const text = star ? `${comma(x.n)}번 (성공 ${comma(x.success)}${x.destroyed ? ` · 파괴 ${comma(x.destroyed)}` : ""}) · 마지막 ★${x.last_star}`
+        : `${UP[x.source]} ${comma(x.n)}번${x.success ? ` (등급 상승 ${comma(x.success)})` : ""}`;
+      const cost = [x.cost || !x.unknown ? (x.cost ? `약 ${short(x.cost)}` : "메소 안 듦") : "", x.unknown ? `${comma(x.unknown)}번은 계산 못 함` : "", paid && !i ? `직접 적은 ${short(paid)}` : ""].filter(Boolean).join(" · ");
+      return `<div class="up-line"><span>${text}</span><span class="up-paid">${cost}</span>` + (!x.unknown ? "" : !x.level ? `<button type="button" class="photo-btn" data-level="${esc(item)}">장비 레벨 적기</button>` :
         `<button type="button" class="photo-btn" data-up="${esc(cat)}" data-char="${esc(c)}" data-item="${esc(item)}" data-memo="${esc(`${UP[x.source]} ${x.n}번`)}" data-date="${new Date(Date.parse(x.last_at) + 9 * 3600e3).toISOString().slice(0, 10)}">메소 적기</button>`) + `</div>`;
     }).join("") + `</div></div>`;
-  }).join("") || (d.never ? "" : `<div class="empty">받아 온 날에는 강화한 내역이 없어요.</div>`));
+  }).join("") || (d.never ? "" : `<div class="empty">받아 온 날에는 ${cat} 내역이 없어요.</div>`));
 }
-$("upgrades").onclick = async (e) => {
+$("starUps").onclick = $("cubeUps").onclick = async (e) => {
   const x = e.target.dataset;
   if (x.level) {
     const v = prompt(`${x.level}의 착용 레벨을 숫자로 적어 주세요 (예: 160)`);
@@ -231,7 +239,7 @@ $("upgrades").onclick = async (e) => {
   }
   if (x.up) writeFor(x.up, x.char, x.item, x.memo, x.date);
 };
-$("upSync").onclick = syncUpgrades;
+for (const b of document.querySelectorAll(".up-sync")) b.onclick = syncUpgrades;
 async function syncUpgrades() { // 며칠씩 나눠 받으며 남은 날을 보여 줌
   const month = state.month;
   gearState.upBusy = true; gearState.upError = "";

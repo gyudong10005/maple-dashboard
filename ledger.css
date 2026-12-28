@@ -127,3 +127,6 @@
 .mvp form input, .mvp form select { width: auto; }
 .mvp .g-row { align-items: center; }
 .mvp .photo-btn, .mvp .btn { white-space: nowrap; flex: none; }
+.up-sum { margin: 4px 0 8px; font-size: 14px; }
+.up-sum b { font-size: 18px; margin-left: 4px; }
+.up-sum small { margin-left: 8px; color: var(--text-secondary); }
