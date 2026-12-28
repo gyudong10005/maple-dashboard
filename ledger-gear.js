@@ -103,21 +103,44 @@ function renderGear() {
 }
 const icon = (i) => /^https:\/\/open\.api\.nexon\.com\//.test(i.icon || "") ? `<img src="${esc(i.icon)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="no-icon"></span>`;
 
+// ── 게임 속 장비 창 모양 ───────────────────────
+const STAT = { str: "STR", dex: "DEX", int: "INT", luk: "LUK", all_stat: "올스탯", max_hp: "최대 HP", max_mp: "최대 MP", max_hp_rate: "최대 HP", max_mp_rate: "최대 MP",
+  attack_power: "공격력", magic_power: "마력", armor: "방어력", speed: "이동속도", jump: "점프력", boss_damage: "보스 몬스터 데미지", ignore_monster_armor: "몬스터 방어율 무시", damage: "데미지" };
+const PERCENT = ["all_stat", "max_hp_rate", "max_mp_rate", "boss_damage", "ignore_monster_armor", "damage"];
+const GRADE = { 레어: "gr-rare", 에픽: "gr-epic", 유니크: "gr-unique", 레전드리: "gr-legend" };
+const starSlots = (lv) => lv >= 138 ? 30 : lv >= 128 ? 20 : lv >= 118 ? 15 : lv >= 108 ? 10 : lv >= 95 ? 8 : 5;
+function tooltip(i) {
+  const g = GRADE[i.grade] || "";
+  const slots = Array.from({ length: Math.max(i.star, starSlots(i.level)) }, (_, n) => `<i class="${n < i.star ? "on" : ""}">★</i>`);
+  const fives = Array.from({ length: Math.ceil(slots.length / 5) }, (_, n) => `<span>${slots.slice(n * 5, n * 5 + 5).join("")}</span>`).join("");
+  const stat = ([k, sum, base, ...more]) => {
+    const u = PERCENT.includes(k) ? "%" : "", parts = more.map((v, n) => v ? ` <span class="${["s-star", "s-scroll", "s-add", "s-exc"][n]}">${v > 0 ? "+" : ""}${comma(v)}${u}</span>` : "").join("");
+    return `<div class="${parts ? "up" : ""}">${STAT[k]} : +${comma(sum)}${u}${parts ? ` <span class="s-parts">(${comma(base)}${u}${parts})</span>` : ""}</div>`;
+  };
+  const pot = (title, grade, list) => list.length ? `<div class="eq-pot ${GRADE[grade] || ""}"><b><em>${(GRADE[grade] || "gr-?")[3].toUpperCase()}</em>${title}</b>${list.map((o) => `<div>${esc(o)}</div>`).join("")}</div>` : "";
+  return `<div class="eq ${g}">` + (i.star ? `<div class="eq-stars" role="img" aria-label="스타포스 ${i.star}성">${fives}</div>` : "") +
+    `<div class="eq-name">${esc(i.soul ? `${i.soul.replace(/ 소울( 적용)?$/, "")} ` : "")}${esc(i.name)}${i.scroll ? ` (+${i.scroll})` : ""}</div>` + (i.grade ? `<div class="eq-grade">(${esc(i.grade)} 아이템)</div>` : "") +
+    `<div class="eq-top"><div class="eq-icon">${icon(i)}</div>${i.level ? `<span>착용 레벨 ${i.level}</span>` : ""}</div>` +
+    `<div class="eq-stats"><div>장비분류 : ${esc(i.part)}</div>${(i.stats || []).filter(([k]) => !["max_mp", "armor"].includes(k)).map(stat).join("")}` +
+    (i.cut < 255 ? `<div class="s-cut">가위 사용 가능 횟수 : ${i.cut}회</div>` : "") + `</div>` +
+    pot("잠재옵션", i.grade, i.opts) + pot("에디셔널 잠재옵션", i.addGrade, i.addOpts) +
+    (i.soulOpt ? `<div class="eq-pot"><div class="s-cut">${esc(i.soulOpt)}</div></div>` : "") +
+    (i.desc ? `<div class="eq-pot eq-desc">${esc(i.desc)}</div>` : "") + `</div>`;
+}
+
 function openGear(i) {
   const char = gearState.char.name, rows = spentRows(char, i.name), all = nameRows(char, i.name), old = total(all) - total(rows);
   const by = new Map();
   for (const r of rows) by.set(r.category, (by.get(r.category) || 0) + r.meso);
-  const opts = (title, grade, list) => list.length ? `<div><b>${title}${grade ? ` · ${esc(grade)}` : ""}</b>${list.map((o) => `<div>${esc(o)}</div>`).join("")}</div>` : "";
-  $("viewerTitle").textContent = `${i.name}${i.star ? ` ★${i.star}` : ""}`;
+  $("viewerTitle").textContent = "장비 정보";
   $("viewerPic").hidden = true;
   $("viewerBody").hidden = false;
   $("viewerBody").innerHTML =
-    `<div class="g-opts">${opts("잠재", i.grade, i.opts)}${opts("에디셔널", i.addGrade, i.addOpts)}</div>` +
-    `<p class="g-total">지금까지 들어간 메소 <b>${short(total(rows))}</b></p>` +
+    tooltip(i) + `<div class="g-money"><p class="g-total">지금까지 들어간 메소 <b>${short(total(rows))}</b></p>` +
     (old ? `<p class="note">${boughtOn(all)}에 산 뒤로 쓴 것만 셌어요. 그 전에 쓰던 같은 이름 템의 ${short(old)}은 뺐어요.</p>` : "") +
     [...by].sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="g-row"><span>${esc(c)}</span><b>${short(v)}</b></div>`).join("") +
     (rows.length ? `<h3>기록</h3>` + rows.map((r) => `<div class="g-row"><span>${r.date} ${esc(r.category)}${r.memo ? ` · ${esc(r.memo)}` : ""}</span><span>${short(r.meso)}</span></div>`).join("") : `<p class="note">아직 이 템에 적은 메소가 없어요.</p>`) +
-    `<div class="actions">${["아이템 구매", "관세", "스타포스", "큐브·잠재"].map((c) => `<button type="button" class="btn" data-write="${c}">${c} 적기</button>`).join("")}</div>`;
+    `<div class="actions">${["아이템 구매", "관세", "스타포스", "큐브·잠재"].map((c) => `<button type="button" class="btn" data-write="${c}">${c} 적기</button>`).join("")}</div></div>`;
   $("viewerBody").onclick = (e) => {
     const cat = e.target.dataset.write;
     if (cat) { closeViewer(); writeFor(cat, char, i.name); }
@@ -264,7 +287,8 @@ async function syncUpgrades() { // 며칠씩 나눠 받으며 남은 날을 보�
 
 // ── 연습용 데이터 (?demo) ───────────────────────
 function demoNexon(q) {
-  const g = (name, slot, star, grade, addGrade) => ({ name, slot, part: slot, star, scroll: 0, icon: "", grade, addGrade, opts: grade ? ["STR +12%", "STR +9%", "올스탯 +6%"] : [], addOpts: addGrade ? ["공격력 +10", "STR +4%"] : [] });
+  const g = (name, slot, star, grade, addGrade) => ({ name, slot, part: slot, star, scroll: star ? 7 : 0, icon: "", grade, addGrade, level: 250, cut: star ? 2 : 255, soul: "", soulOpt: "", desc: "",
+    stats: star ? [["str", 284, 7, 145, 0, 132, 0], ["dex", 194, 7, 145, 6, 36, 0], ["int", 154, 7, 145, 2, 0, 0], ["all_stat", 6, 0, 0, 0, 6, 0], ["max_hp", 550, 500, 0, 50, 0, 0], ["attack_power", 165, 5, 127, 33, 0, 0]] : [["str", 7, 7, 0, 0, 0, 0]], opts: grade ? ["STR +12%", "STR +9%", "올스탯 +6%"] : [], addOpts: addGrade ? ["공격력 +10", "STR +4%"] : [] });
   const now = [g("연습용 투핸드소드", "무기", 22, "레전드리", "유니크"), g("연습용 장갑", "장갑", 22, "레전드리", "에픽"), g("연습용 반지", "반지1", 17, "유니크", ""), g("연습용 망토", "망토", 0, "", "")];
   const out = {
     characters: { characters: [{ ocid: "demo1", name: "연베", world: "엘리시움", tab: "엘리시움", job: "히어로", level: 285 }, { ocid: "demo2", name: "연습부캐", world: "챌린저스3", tab: "챌린저스", job: "비숍", level: 260 }] },
