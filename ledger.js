@@ -13,13 +13,13 @@ const WD = "일월화수목금토";
 const KIND = { income: "수익", expense: "지출" };
 const CATS = {
   income: ["보스 결정석", "아이템 판매", "사냥", "조각 판매", "기타 수익"],
-  expense: ["스타포스", "큐브·잠재", "아이템 구매", "조각 구매", "소모품", "기타 지출"],
+  expense: ["스타포스", "큐브·잠재", "아이템 구매", "관세", "조각 구매", "소모품", "기타 지출"],
 };
 
 const WORLDS = ["엘리시움", "챌린저스"];
 const WORLD_NAME = "maple-ledger-world";
 const TRADE = ["아이템 구매", "아이템 판매"];        // 아이템 이름이 꼭 필요한 항목
-const ITEM = [...TRADE, "스타포스", "큐브·잠재"]; // 아이템 이름과 캡처 사진을 받는 항목
+const ITEM = [...TRADE, "관세", "스타포스", "큐브·잠재"]; // 아이템 이름과 캡처 사진을 받는 항목
 
 // ── 날짜 (한국 시간, "2026-12-28" 글자로 다룸) ─────
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);

@@ -113,7 +113,7 @@ function openGear(i) {
     `<p class="g-total">지금까지 들어간 메소 <b>${short(total(rows))}</b></p>` +
     [...by].sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="g-row"><span>${esc(c)}</span><b>${short(v)}</b></div>`).join("") +
     (rows.length ? `<h3>기록</h3>` + rows.map((r) => `<div class="g-row"><span>${r.date} ${esc(r.category)}${r.memo ? ` · ${esc(r.memo)}` : ""}</span><span>${short(r.meso)}</span></div>`).join("") : `<p class="note">아직 이 템에 적은 메소가 없어요.</p>`) +
-    `<div class="actions">${["아이템 구매", "스타포스", "큐브·잠재"].map((c) => `<button type="button" class="btn" data-write="${c}">${c} 적기</button>`).join("")}</div>`;
+    `<div class="actions">${["아이템 구매", "관세", "스타포스", "큐브·잠재"].map((c) => `<button type="button" class="btn" data-write="${c}">${c} 적기</button>`).join("")}</div>`;
   $("viewerBody").onclick = (e) => {
     const cat = e.target.dataset.write;
     if (cat) { closeViewer(); writeFor(cat, char, i.name); }
