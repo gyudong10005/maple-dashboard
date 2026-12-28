@@ -194,6 +194,7 @@ function drawUpgrades() {
   drawUpgradeCard($("starUps"), "스타포스", (x) => x.source === "starforce");
   drawUpgradeCard($("cubeUps"), "큐브·잠재", (x) => x.source !== "starforce");
 }
+const SKIP_ITEMS = ["슈피겔만의 평범한 목걸이"]; // 강화 내역에서 무시할 템
 function drawUpgradeCard(box, cat, mine) {
   const d = gearState.up.get(state.month);
   if (!gearState.chars) { box.innerHTML = `<div class="empty">${gearState.noKey ? "넥슨 API 키를 넣으면 볼 수 있어요." : esc(gearState.error || "불러오는 중…")}</div>`; return; }
@@ -201,7 +202,7 @@ function drawUpgradeCard(box, cat, mine) {
     : d?.left ? `<p class="note">${gearState.upBusy ? `받는 중… ${d.left}일 남음` : `아직 받지 않은 날이 ${d.left}일 있어요. [넥슨에서 불러오기]를 눌러 주세요.`}</p>` : "";
   if (!d) { box.innerHTML = note || `<div class="empty">불러오는 중…</div>`; return; }
   const here = new Set(gearState.chars.map((c) => c.name));
-  const items = d.items.filter((x) => mine(x) && here.has(x.char_name));
+  const items = d.items.filter((x) => mine(x) && here.has(x.char_name) && !SKIP_ITEMS.includes(x.item));
   const count = (k) => items.reduce((n, x) => n + x[k], 0);
   const spent = worldRows().filter((r) => r.kind === "expense" && r.category === cat && r.date.startsWith(state.month));
   const groups = new Map(); // 캐릭터+아이템으로 묶기
