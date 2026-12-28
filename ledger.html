@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>메이플 가계부</title>
+<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="ledger.css?v=1">
+</head>
+<body>
+<div class="viz-root">
+  <header class="top">
+    <div>
+      <h1>메이플 가계부</h1>
+      <p class="sub" id="status">불러오는 중…</p>
+    </div>
+    <div class="top-btns" id="topBtns" hidden>
+      <button id="share" class="btn" type="button">폰에서 열 주소 복사</button>
+      <button id="reload" class="btn" type="button">새로고침</button>
+    </div>
+  </header>
+
+  <section class="card lock" id="lock" hidden>
+    <h2>열쇠가 필요해요</h2>
+    <p class="note" id="lockMsg"></p>
+    <form id="lockForm">
+      <input id="lockKey" type="password" autocomplete="off" aria-label="가계부 열쇠" placeholder="가계부 열쇠" required>
+      <button class="btn primary" type="submit">열기</button>
+    </form>
+  </section>
+
+  <main id="main" hidden>
+    <div class="filters">
+      <div class="month-nav">
+        <button class="btn icon" id="prevMonth" type="button" aria-label="이전 달">‹</button>
+        <b id="monthLabel"></b>
+        <button class="btn icon" id="nextMonth" type="button" aria-label="다음 달">›</button>
+      </div>
+      <button class="btn" id="thisMonth" type="button">이번 달</button>
+    </div>
+
+    <section class="tiles" id="tiles"></section>
+
+    <section class="card" id="formCard">
+      <div class="card-head"><h2 id="formTitle">기록하기</h2></div>
+      <form id="form" autocomplete="off">
+        <div class="seg kinds" id="kinds" role="group" aria-label="수익 또는 지출"></div>
+        <div class="field">
+          <span class="lbl" id="catLbl">항목</span>
+          <div class="chips" id="cats" role="group" aria-labelledby="catLbl"></div>
+          <input id="customCat" maxlength="20" placeholder="항목 이름" aria-label="항목 이름 직접 입력" hidden>
+        </div>
+        <div class="item-box" id="itemBox" hidden>
+          <label class="field"><span class="lbl">아이템 이름</span><input id="item" maxlength="60" placeholder="예: 아케인셰이드 투핸드소드"></label>
+          <div class="field">
+            <span class="lbl">캡처 사진 (선택)</span>
+            <div class="photo-pick">
+              <img id="imgPreview" alt="붙인 캡처 사진" hidden>
+              <button class="btn" id="imgPick" type="button">사진 고르기</button>
+              <button class="btn" id="imgClear" type="button" hidden>사진 빼기</button>
+              <span class="note" id="imgHint">Win+Shift+S로 캡처한 뒤 여기서 Ctrl+V</span>
+              <input id="imgFile" type="file" accept="image/*" aria-label="캡처 사진 파일" hidden>
+            </div>
+          </div>
+        </div>
+        <div class="grid">
+          <label class="field"><span class="lbl">금액</span>
+            <input id="amount" placeholder="예: 5억, 3억 2000만" required>
+            <span class="note" id="amountHint" aria-live="polite"></span>
+          </label>
+          <label class="field"><span class="lbl">날짜</span><input id="date" type="date" required></label>
+          <label class="field"><span class="lbl">메모 (선택)</span><input id="memo" maxlength="200" placeholder="예: 앱솔 무기 22성"></label>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="submit" type="submit">저장</button>
+          <button class="btn" id="cancelEdit" type="button" hidden>고치기 취소</button>
+          <span class="err" id="formErr" role="alert"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>날짜별</h2>
+        <div class="legend"><span><i class="swatch in"></i>수익 (위)</span><span><i class="swatch out"></i>지출 (아래)</span></div>
+      </div>
+      <div id="daily" class="chart"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>항목별</h2></div>
+      <div class="breakdown" id="breakdown"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>달력</h2><span class="sub">날짜를 누르면 그날 기록만 보여요</span></div>
+      <div id="calendar" class="calendar"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>기록 <span class="sub" id="listCount"></span></h2>
+        <div class="chips" id="listFilter" role="group" aria-label="기록 거르기"></div>
+      </div>
+      <div id="list"></div>
+      <p class="note">‘부주 회수’는 디스코드 /회수 기록에서 수수료 3%를 빼고(×0.97) 자동으로 들어와요. 여기서는 고칠 수 없어요.</p>
+    </section>
+  </main>
+</div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-labelledby="viewerTitle" hidden>
+  <div class="viewer-box">
+    <div class="viewer-head"><b id="viewerTitle"></b><button id="viewerClose" class="btn" type="button">닫기</button></div>
+    <div class="viewer-img"><img id="viewerImg" alt=""></div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="config.js?v=11"></script>
+<script src="ledger.js?v=1"></script>
+</body>
+</html>
