@@ -33,6 +33,11 @@ const WEAR = [
   ["burn", "필드 버닝", Array.from({ length: 11 }, (_, n) => [n, n ? `${n}단계 +${n * 10}%` : "없음"])],
 ];
 const CHECK = [["dice", "로디드 다이스", 30], ["pc", "PC방", 50], ["chWorld", "챌린저스 월드", 50], ["chPass", "챌린저스 패스", 20]];
+// 캐릭터 능력: [이름, 라벨, 기본값, 최대]. 기본값은 연베 (심볼·제로·아티팩트·쓸홀심·하이퍼스탯은 넥슨 API 로 확인한 값)
+const ABILITY = [
+  ["symbol", "그랜드 어센틱 심볼", 92, 200], ["title", "사냥 칭호", 100, 200], ["holy", "쓸만한 홀리 심볼", 35, 100], ["merc", "메르세데스 링크", 20, 20],
+  ["artifact", "유니온 아티팩트", 12, 12], ["zero", "제로 유니온", 10, 12], ["occupy", "유니온 점령", 10, 10], ["hyper", "하이퍼스탯", 10, 10],
+];
 // 소비: 안 씀 / 상시 / 주간 몇 개. 같은 group 은 겹치지 않고 높은 것만 적용
 const ITEMS = [
   ["c5", "경험치 5배 쿠폰", 400, "coupon"], ["c4", "경험치 4배 쿠폰", 300, "coupon"], ["c3", "경험치 3배 쿠폰", 200, "coupon"], ["c2", "경험치 2배 쿠폰", 100, "coupon"],
@@ -41,12 +46,16 @@ const ITEMS = [
   ["gold", "익스트림 골드", 10, "gold"], ["vip", "VIP 버프", 15, "vip"], ["champ", "챔피언의 가호 5단계", 25, "champ"],
 ];
 const IF_DEFAULT = {
-  v: 2, hours: 5, kills: 19000, spots: {}, pendant: 60, ring: 20, boost: 30, label: 5, rune: 1, evan: 3, burn: 0, cash: 0, etc: 0, dice: true, pc: false, chWorld: false, chPass: false,
-  items: Object.fromEntries(ITEMS.map(([id]) => [id, { mode: ["c3", "c4"].includes(id) ? "week" : "off", n: 0, min: 30 }])),
+  v: 3, hours: 5, kills: 19000, spots: {}, pendant: 60, ring: 20, boost: 30, label: 5, rune: 1, evan: 3, burn: 0, cash: 0, etc: 150, ...Object.fromEntries(ABILITY.map(([id, , v]) => [id, v])), // etc: 스탯창 994%(3배 쿠폰)에 맞춘 나머지
+  dice: true, pc: false, chWorld: false, chPass: false,
+  items: Object.fromEntries(ITEMS.map(([id]) => [id, { mode: ["c3", "c4"].includes(id) ? "week" : ["p20", "m70", "gold", "vip"].includes(id) ? "always" : "off", n: 0, min: 30 }])),
   stage: 5, cores: 7, trainKills: 19000, park: 7, sauna: 20, epic: 4, quest: true, event: true, extra: 0,
 };
 
-const alwaysPct = (s) => s.pendant + s.ring + s.boost + LABEL[s.label] + CHECK.reduce((a, [id, , p]) => a + (s[id] ? p : 0), 0) + s.cash + s.etc;
+const alwaysPct = (s) => s.pendant + s.ring + s.boost + LABEL[s.label] + CHECK.reduce((a, [id, , p]) => a + (s[id] ? p : 0), 0) + ABILITY.reduce((a, [id]) => a + s[id], 0) + s.cash + s.etc;
+// 게임 스탯창의 "추가 경험치 획득" 에 나올 값 (한계수련·룬·버닝은 스탯창에 안 나옴). coupon = 켜 둔 배율 쿠폰
+const statPct = (s, coupon = 0) => alwaysPct(s) + coupon + [...new Set(ITEMS.map((i) => i[3]))].filter((g) => g !== "coupon")
+  .reduce((a, g) => a + Math.max(0, ...ITEMS.filter(([id, , , x]) => x === g && (s.items[id].mode === "always" || (s.items[id].mode === "week" && s.items[id].n > 0))).map((i) => i[2])), 0);
 const fieldPct = (s) => (s.rune ? RUNE[s.evan] : 0) + s.burn * 10; // 한계수련 배율이 붙지 않는 것
 
 // 일주일 사냥: 한계수련을 먼저 하고, 주간 도핑도 한계수련 시간에 먼저 씀
@@ -108,11 +117,15 @@ function readIf(name) { // 저장된 값 중 형식이 맞는 것만
   const s = structuredClone(IF_DEFAULT);
   let old = {};
   try { old = JSON.parse(localStorage.getItem(IF_SAVE + name)) || {}; } catch { /* 망가진 값은 버림 */ }
-  if (old.v !== 2) { // 예전 기본값(17,000·15,000마리)이 저장돼 있으면 새 기본값으로
+  if (old.v !== 3) { // 예전 기본값이 저장돼 있으면 새 기본값으로
+    if (!old.etc) delete old.etc;
+    for (const id of ["p20", "m70", "gold", "vip"]) if (old.items?.[id]?.mode === "off") delete old.items[id];
+  }
+  if (!(old.v >= 2)) { // 17,000·15,000마리였을 때
     if (old.kills === 17000) delete old.kills;
     if (old.trainKills === 15000) delete old.trainKills;
-    delete old.v;
   }
+  delete old.v;
   for (const k of Object.keys(s)) if (typeof old[k] === typeof s[k] && !["items", "spots"].includes(k)) s[k] = old[k];
   for (const [l, m] of Object.entries(old.spots || {})) if (FIELD[l] && FIELD[m]) s.spots[l] = m;
   for (const [id] of ITEMS) {
@@ -121,7 +134,7 @@ function readIf(name) { // 저장된 값 중 형식이 맞는 것만
   }
   return s;
 }
-const LIMIT = { hours: 24, kills: 40000, trainKills: 40000, cores: 57, park: 14, sauna: 168, extra: 1000, cash: 500, etc: 1000, n: 999, min: 120 };
+const LIMIT = { ...Object.fromEntries(ABILITY.map(([id, , , max]) => [id, max])), hours: 24, kills: 40000, trainKills: 40000, cores: 57, park: 14, sauna: 168, extra: 1000, cash: 500, etc: 1000, n: 999, min: 120 };
 const num = (key, value, unit, label, extra = "") => `<label class="if-num"><span class="lbl">${label}</span><span><input type="number" inputmode="decimal" min="0" max="${LIMIT[key.split(".").at(-1)]}" step="any" data-if="${key}" value="${value}"> ${unit}</span>${extra}</label>`;
 const pickOne = (key, value, label, options) => `<label class="if-num"><span class="lbl">${label}</span><select data-if="${key}">${options.map(([v, t]) => `<option value="${v}"${String(v) === String(value) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
 const check = (key, on, label) => `<label class="if-check"><input type="checkbox" data-if="${key}"${on ? " checked" : ""}> ${label}</label>`;
@@ -158,9 +171,11 @@ function drawIfForm(level) {
       const i = s.items[id];
       return `<div class="if-item" data-mode="${i.mode}"><span>${name} <b>+${pct}%</b></span><select data-if="items.${id}.mode" aria-label="${name} 쓰는 방식">${[["off", "안 씀"], ["always", "상시"], ["week", "주간"]].map(([v, t]) => `<option value="${v}"${v === i.mode ? " selected" : ""}>${t}</option>`).join("")}</select>` +
         `<span class="if-week">주 <input type="number" inputmode="numeric" min="0" max="999" data-if="items.${id}.n" value="${i.n}" aria-label="${name} 일주일 개수">개 × <input type="number" inputmode="numeric" min="0" max="120" data-if="items.${id}.min" value="${i.min}" aria-label="${name} 한 개 시간(분)">분</span></div>`;
-    }).join("")}</div><p class="note">주간 도핑은 한계수련 시간에 먼저 쓰고, 남으면 나머지 사냥에 써요. 배율 쿠폰(2~5배)끼리, 비약끼리, 추가 경험치 쿠폰(50%·70%)끼리는 높은 것 하나만 적용돼요.</p></details>
-    <details><summary>상시 장비·효과 <span id="ifAlways"></span></summary><div class="if-grid">${WEAR.map(([k, l, o]) => pickOne(k, s[k], l, o)).join("")}${num("cash", s.cash, "%", "캐시 장비 효과")}${num("etc", s.etc, "%", "기타 경험치")}</div>
-      <div class="if-checks">${CHECK.map(([k, l, p]) => check(k, s[k], `${l} +${p}%`)).join("")}</div></details>
+    }).join("")}</div><p class="if-stat" id="ifStat"></p><p class="note">주간 도핑은 한계수련 시간에 먼저 쓰고, 남으면 나머지 사냥에 써요. 배율 쿠폰(2~5배)끼리, 비약끼리, 추가 경험치 쿠폰(50%·70%)끼리는 높은 것 하나만 적용돼요.</p></details>
+    <details><summary>상시 장비·효과 <span id="ifAlways"></span></summary><div class="if-grid">${ABILITY.map(([k, l]) => num(k, s[k], "%", l)).join("")}${WEAR.map(([k, l, o]) => pickOne(k, s[k], l, o)).join("")}${num("cash", s.cash, "%", "캐시 장비 효과")}${num("etc", s.etc, "%", "기타 경험치")}</div>
+      <div class="if-checks">${CHECK.map(([k, l, p]) => check(k, s[k], `${l} +${p}%`)).join("")}</div>
+      <h3>게임 스탯창 값에 맞추기</h3><div class="if-fit"><input type="number" inputmode="decimal" min="0" max="3000" id="fitPct" aria-label="스탯창의 추가 경험치 획득(%)" placeholder="추가 경험치 획득"> % <select id="fitCoupon" aria-label="그때 켜 둔 배율 쿠폰">${[[0, "배율 쿠폰 없이"], [100, "2배 쿠폰 켜고"], [200, "3배 쿠폰 켜고"], [300, "4배 쿠폰 켜고"], [400, "5배 쿠폰 켜고"]].map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select><button class="btn" type="button" id="fitGo">맞추기</button></div>
+      <p class="note">위에서 고른 것을 더하고 남는 만큼을 "기타 경험치"에 넣어요. 한계수련, 룬, 필드 버닝은 스탯창에 나오지 않아 따로 계산해요.</p></details>
     <details open><summary>몬파·사우나·에픽던전</summary><div class="if-grid">${num("park", s.park, "판", "몬스터파크 (하루)")}${num("sauna", s.sauna, "시간", "사우나 (일주일)")}${pickOne("epic", s.epic, "에픽던전 (매주)", [[-1, "안 함"], [0, "기본 보상만"], [4, "4배 추가 (합계 5배)"], [8, "8배 추가 (합계 9배)"]])}${num("extra", s.extra, "조", "그 밖에 하루 경험치")}</div>
       <div class="if-checks">${check("quest", s.quest, "일일 퀘스트 전부")}${check("event", s.event, "겨울 이벤트 (27년 2월 17일까지)")}</div></details>`;
 }
@@ -187,7 +202,9 @@ function drawIfResult() {
   $("ifTrain").textContent = !h.zone ? "한계수련은 290레벨부터 할 수 있어요."
     : !h.can ? `지금 고른 사냥터는 한계수련 지역(${h.zone[2]})이 아니라서 수련 배율을 넣지 않았어요.`
       : h.trainH ? `일주일 사냥 ${hourText(h.trainH + h.restH)} 중 ${hourText(h.trainH)}이 한계수련이에요. 수련 때 추가 경험치는 평균 +${Math.round(h.trainPct)}%, 나머지 사냥은 +${Math.round(h.restPct)}%예요.${h.spare > .01 ? ` 쿠폰은 ${hourText(h.spare)}어치가 남아요.` : ""}${s.cores * 9000 / s.trainKills > h.trainH + .01 ? " 사냥 시간이 모자라 동력석이 남아요." : ""}` : "";
-  $("ifAlways").textContent = `+${alwaysPct(s) + fieldPct(s)}%`;
+  $("ifAlways").textContent = `+${alwaysPct(s)}%`;
+  const on = ITEMS.filter(([id, , , g]) => g === "coupon" && (s.items[id].mode === "always" || (s.items[id].mode === "week" && s.items[id].n > 0)));
+  $("ifStat").innerHTML = `게임 스탯창의 추가 경험치로 보면 <b>배율 쿠폰 없이 ${statPct(s)}%</b>` + (on.length ? on : ITEMS.filter(([id]) => id === "c3")).map(([, name, pct]) => `, <b>${name.replace("경험치 ", "")} ${statPct(s, pct)}%</b>`).join("") + "예요.";
 }
 
 $("ifForm").oninput = (e) => {
@@ -205,9 +222,21 @@ $("ifForm").oninput = (e) => {
   drawIfResult();
   drawPlan(expState.data.get(expState.char.name));
 };
+$("ifForm").onclick = (e) => {
+  if (e.target.id !== "fitGo") return;
+  const want = Number($("fitPct").value), s = ifState.s, rest = want - statPct({ ...s, etc: 0 }, Number($("fitCoupon").value));
+  if (!want) return toast("스탯창에 나온 숫자를 적어 주세요");
+  if (rest < 0) return toast(`고른 것만 더해도 ${-rest}% 더 많아요. 안 쓰는 것을 꺼 주세요`);
+  s.etc = Math.min(LIMIT.etc, rest);
+  $("ifForm").querySelector('[data-if="etc"]').value = s.etc;
+  localStorage.setItem(IF_SAVE + expState.char.name, JSON.stringify(s));
+  drawIfResult();
+  drawPlan(expState.data.get(expState.char.name));
+  toast(`맞췄어요 (기타 ${s.etc}%)`);
+};
 $("ifForm").onchange = (e) => { // 범위를 넘게 적은 숫자는 실제로 쓴 값으로 보여 줌
   const el = e.target;
-  if (el.type === "number") el.value = el.dataset.if.split(".").reduce((o, k) => o[k], ifState.s);
+  if (el.type === "number" && el.dataset.if) el.value = el.dataset.if.split(".").reduce((o, k) => o[k], ifState.s);
 };
 $("ifReset").onclick = () => {
   localStorage.removeItem(IF_SAVE + expState.char.name);

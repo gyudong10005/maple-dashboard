@@ -205,6 +205,9 @@
 .if-num > span:nth-child(2) { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .if-num input { flex: 1; }
 .if-num select { width: 100%; }
+.if-stat { margin: 10px 0 0; }
+.if-fit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.viz-root .if-fit input { width: 150px; }
 .if-checks { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; }
 .if-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .viz-root .if-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
