@@ -226,3 +226,13 @@
 .pages button[aria-pressed="true"] { color: var(--text-primary); font-weight: 700; border-bottom-color: var(--accent); }
 .pages button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #main[data-page="ledger"] [data-in="exp"], #main[data-page="exp"] [data-in="ledger"] { display: none; }
+
+/* 할당량 계산 */
+.plan-form { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px 14px; align-items: end; margin-bottom: 16px; }
+.plan-form input { width: 100%; box-sizing: border-box; min-width: 0; }
+.plan-terms { margin: 0; }
+.plan-terms button { text-align: center; }
+.plan-table small { display: block; color: var(--text-secondary); font-size: 12px; }
+#planResult > .btn { margin-top: 10px; }
+.plan-other { margin: 0; padding-left: 18px; line-height: 1.7; }
+@media (max-width: 700px) { .plan-form { grid-template-columns: 1fr 1fr; } .plan-terms { grid-column: 1 / -1; } }

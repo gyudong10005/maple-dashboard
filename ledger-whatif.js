@@ -81,24 +81,29 @@ function dayParts(level, day, s, skip = "") { // 하루에 오르는 경험치 (
   if (skip in p) p[skip] = 0;
   return p;
 }
-function simulate(now, at, s, skip = "") { // 하루씩 더해 가며 레벨이 오르면 그 레벨 값으로 바꿈
+// 하루씩 더해 가며 레벨이 오르면 그 레벨 값으로 바꿈. goal 레벨이 되거나 until 시각이 지나면 멈춤
+function simulate(now, at, s, skip = "", goal = GOAL, until = Infinity) {
+  const rates = new Map(); // 레벨과 이벤트가 같으면 하루 경험치도 같음
   let [level, exp] = now, t = at;
   const levels = [];
-  for (let n = 0; n < 7300 && level < GOAL; n++) {
+  for (let n = 0; n < 7300 && level < goal && t <= until; n++) {
     const day = kstDay(t), end = Date.parse(`${day}T00:00:00Z`) - 9 * 3600e3 + 86400e3;
-    while (level < GOAL) {
-      const rate = Object.values(dayParts(level, day, s, skip)).reduce((a, b) => a + b, 0) / 86400e3;
+    const ev = Object.values(event(day)).join();
+    while (level < goal) {
+      const key = `${level}|${ev}`;
+      if (!rates.has(key)) rates.set(key, Object.values(dayParts(level, day, s, skip)).reduce((a, b) => a + b, 0) / 86400e3);
+      const rate = rates.get(key);
       const need = rate > 0 ? (NEED[level - FIRST] - exp) / rate : Infinity;
       if (need > end - t) { exp += rate * (end - t); t = end; break; }
       t += need; exp = 0; level++;
       levels.push({ level, day: kstDay(t) });
     }
   }
-  return { levels, at: level >= GOAL ? t : null, goal: level >= GOAL ? kstDay(t) : null };
+  return { levels, at: level >= goal ? t : NaN, goal: level >= goal ? kstDay(t) : null };
 }
 
 // ── 저장과 입력 ───────────────────────────────
-const ifState = { name: "", s: null, now: null, at: 0, pace: null };
+const ifState = { name: "", s: null, now: null, at: 0, pace: null, speed: null };
 function readIf(name) { // 저장된 값 중 형식이 맞는 것만
   const s = structuredClone(IF_DEFAULT);
   let old = {};
@@ -119,16 +124,18 @@ const check = (key, on, label) => `<label class="if-check"><input type="checkbox
 function drawIf(d, f) { // d = 받은 경험치, f = 지금 속도로 본 예상
   const box = $("ifCard"), level = d?.now[0];
   box.hidden = !d || level >= GOAL;
+  if (box.hidden) drawPlan(null);
   if (box.hidden) { ifState.name = ""; return; }
-  if (level < IF_MIN) { ifState.name = ""; $("ifResult").innerHTML = `<div class="empty">${IF_MIN}레벨부터 계산할 수 있어요.</div>`; $("ifForm").innerHTML = ""; return; }
+  if (level < IF_MIN) { ifState.name = ""; $("ifResult").innerHTML = `<div class="empty">${IF_MIN}레벨부터 계산할 수 있어요.</div>`; $("ifForm").innerHTML = ""; drawPlan(d); return; }
   const key = `${expState.char.name}|${level}`;
-  Object.assign(ifState, { now: d.now, at: Date.parse(d.at), pace: f.goal });
+  Object.assign(ifState, { now: d.now, at: Date.parse(d.at), pace: f.goal, speed: f.speed?.perDay ?? null });
   if (ifState.name !== key) {
     ifState.name = key;
     ifState.s = readIf(expState.char.name);
     drawIfForm(level);
   }
   drawIfResult();
+  drawPlan(d);
 }
 function drawIfForm(level) {
   const s = ifState.s, spots = [];
@@ -153,6 +160,7 @@ function drawIfForm(level) {
       <div class="if-checks">${check("quest", s.quest, "일일 퀘스트 전부")}${check("event", s.event, "겨울 이벤트 (27년 2월 17일까지)")}</div></details>`;
 }
 
+const hourText = (x) => { const m = Math.round(x * 60), h = Math.floor(m / 60); return [h || !(m % 60) ? `${h}시간` : "", m % 60 ? `${m % 60}분` : ""].filter(Boolean).join(" "); };
 const IF_ROWS = [["hunt", "사냥"], ["park", "몬스터파크"], ["sauna", "사우나"], ["epic", "에픽던전"], ["quest", "일일 퀘스트"], ["extra", "그 밖에"]];
 function drawIfResult() {
   const { s, now, at, pace } = ifState, [level] = now, r = simulate(now, at, s), day = today();
@@ -171,10 +179,9 @@ function drawIfResult() {
     `<ol class="exp-steps">${r.levels.slice(-10).map((x) => `<li class="${x.level === GOAL ? "goal" : ""}"><b>${x.level}</b><span>${shortDay(x.day)}</span></li>`).join("")}</ol>` +
     `<div class="if-scroll"><table class="if-table"><thead><tr><th>항목</th><th>하루 (지금 레벨)</th><th>빼면</th></tr></thead><tbody>${table}<tr class="all"><td>합계</td><td>${jo(sumDay)}</td><td></td></tr></tbody></table></div>` +
     (s.sauna && r.goal > SAUNA_END ? `<p class="note">VIP 사우나는 27년 6월 16일까지로 알려져 있어요. 그 뒤에도 사우나를 넣는다고 보고 계산했어요.</p>` : "");
-  const hm = (x) => { const m = Math.round(x * 60); return `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ""}`; };
   $("ifTrain").textContent = !h.zone ? "한계수련은 290레벨부터 할 수 있어요."
     : !h.can ? `지금 고른 사냥터는 한계수련 지역(${h.zone[2]})이 아니라서 수련 배율을 넣지 않았어요.`
-      : h.trainH ? `일주일 사냥 ${hm(h.trainH + h.restH)} 중 ${hm(h.trainH)}이 한계수련이에요. 수련 때 추가 경험치는 평균 +${Math.round(h.trainPct)}%, 나머지 사냥은 +${Math.round(h.restPct)}%예요.${h.spare > .01 ? ` 쿠폰은 ${hm(h.spare)}어치가 남아요.` : ""}${s.cores * 9000 / s.trainKills > h.trainH + .01 ? " 사냥 시간이 모자라 동력석이 남아요." : ""}` : "";
+      : h.trainH ? `일주일 사냥 ${hourText(h.trainH + h.restH)} 중 ${hourText(h.trainH)}이 한계수련이에요. 수련 때 추가 경험치는 평균 +${Math.round(h.trainPct)}%, 나머지 사냥은 +${Math.round(h.restPct)}%예요.${h.spare > .01 ? ` 쿠폰은 ${hourText(h.spare)}어치가 남아요.` : ""}${s.cores * 9000 / s.trainKills > h.trainH + .01 ? " 사냥 시간이 모자라 동력석이 남아요." : ""}` : "";
   $("ifAlways").textContent = `+${alwaysPct(s) + fieldPct(s)}%`;
 }
 
@@ -191,6 +198,7 @@ $("ifForm").oninput = (e) => {
   } else s[path[0]] = v;
   localStorage.setItem(IF_SAVE + expState.char.name, JSON.stringify(s));
   drawIfResult();
+  drawPlan(expState.data.get(expState.char.name));
 };
 $("ifForm").onchange = (e) => { // 범위를 넘게 적은 숫자는 실제로 쓴 값으로 보여 줌
   const el = e.target;

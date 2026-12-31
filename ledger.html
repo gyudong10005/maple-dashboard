@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>메이플 가계부</title>
 <link rel="stylesheet" href="style.css?v=10">
-<link rel="stylesheet" href="ledger.css?v=12">
+<link rel="stylesheet" href="ledger.css?v=13">
 </head>
 <body>
 <div class="viz-root">
@@ -48,6 +48,17 @@
       <div class="card-head"><h2>300레벨 예상일</h2><select id="expChar" aria-label="경험치를 볼 캐릭터" hidden></select></div>
       <div id="exp"></div>
       <p class="note">고른 기간의 하루 평균이 그대로 이어진다고 보고 계산해요. 게임에서 얻은 경험치는 평균 15분 뒤에 반영돼요. Data based on NEXON Open API</p>
+    </section>
+
+    <section class="card" id="planCard" hidden>
+      <div class="card-head"><h2>할당량 계산 <span class="sub">이 날까지 가려면 하루에 얼마나?</span></h2></div>
+      <div class="plan-form">
+        <label class="if-num"><span class="lbl">목표 레벨</span><select id="planLevel"></select></label>
+        <label class="if-num"><span class="lbl">목표 날짜</span><input type="date" id="planDate"></label>
+        <div class="exp-bases plan-terms" id="planTerms" role="group" aria-label="기간으로 고르기"><button type="button" data-months="3">3개월</button><button type="button" data-months="6">6개월</button><button type="button" data-months="12">1년</button></div>
+      </div>
+      <div id="planResult" aria-live="polite"></div>
+      <p class="note">도핑, 몬파, 사우나 같은 조건은 아래 만약에 계산기에서 고른 값을 써요. 할당량은 매일 남은 경험치로 다시 나눠서, 덜 하면 늘고 더 하면 줄어요.</p>
     </section>
 
     <section class="card" id="ifCard" hidden>
@@ -169,7 +180,8 @@
 <script src="config.js?v=11"></script>
 <script src="ledger.js?v=9"></script>
 <script src="ledger-exp.js?v=2"></script>
-<script src="ledger-whatif.js?v=2"></script>
+<script src="ledger-whatif.js?v=3"></script>
+<script src="ledger-plan.js?v=1"></script>
 <script src="ledger-gear.js?v=13"></script>
 </body>
 </html>
