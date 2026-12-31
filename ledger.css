@@ -154,3 +154,31 @@
 .eq-pot b { display: flex; align-items: center; gap: 6px; color: var(--g); }
 .eq-pot em { font-style: normal; font-size: 10px; line-height: 14px; width: 14px; text-align: center; border-radius: 3px; background: var(--g); color: #17181b; }
 .eq-desc { color: #c9ccd2; white-space: pre-line; }
+
+/* 300레벨 예상일 */
+#exp h3 { font-size: 13px; margin: 18px 0 8px; font-weight: 600; }
+.exp-day { margin: 2px 0 12px; font-size: clamp(24px, 6vw, 38px); line-height: 1.2; font-weight: 700; letter-spacing: -.02em; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.exp-day.none { font-size: 20px; }
+.exp-dday { font-size: .6em; padding: 4px 12px; border-radius: 999px; background: #1757ac; color: #fff; letter-spacing: 0; white-space: nowrap; }
+.exp-sub { margin: 0; color: var(--text-secondary); }
+.exp-bar { position: relative; height: 14px; border-radius: 7px; background: var(--surface-2); overflow: hidden; }
+.exp-bar b { display: block; height: 100%; min-width: 2px; background: var(--accent); border-radius: 0 4px 4px 0; }
+.exp-bar i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--surface-1); }
+.exp-ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
+.exp-bases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.exp-bases button { font: inherit; text-align: left; color: var(--text-primary); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; cursor: pointer; min-width: 0; }
+.exp-bases button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.exp-bases button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.exp-bases b { display: block; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.exp-bases span { font-weight: 600; font-size: 15px; }
+.exp-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; margin-top: 12px; }
+.exp-tiles .label, .exp-tiles .detail { font-size: 12px; color: var(--text-secondary); }
+.exp-tiles .value { font-size: 19px; font-weight: 600; white-space: nowrap; }
+.exp-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+.exp-steps li { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; }
+.exp-steps li.goal { border: 2px solid var(--accent); }
+.exp-steps b { display: block; font-size: 16px; }
+.exp-steps span { color: var(--text-secondary); font-size: 13px; white-space: nowrap; }
+.exp-table { margin-top: 6px; font-size: 13px; }
+.exp-table summary { cursor: pointer; padding: 6px 0; color: var(--text-secondary); }
+@media (max-width: 700px) { .exp-tiles { grid-template-columns: 1fr 1fr; } .exp-tiles .value { font-size: 17px; } .exp-bases button { padding: 7px 8px; } .exp-bases span { font-size: 13px; } }

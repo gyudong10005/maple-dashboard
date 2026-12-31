@@ -504,7 +504,7 @@ $("lockForm").onsubmit = (e) => { e.preventDefault(); state.key = $("lockKey").v
 let resizeTimer;
 addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (!$("main").hidden) renderDaily(inMonth(state.month)); }, 150);
+  resizeTimer = setTimeout(() => { if (!$("main").hidden) { renderDaily(inMonth(state.month)); drawExp(); } }, 150);
 });
 
 // ── 연습용 데이터 (?demo) ───────────────────────

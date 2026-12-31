@@ -36,7 +36,7 @@ async function startGear() {
     gearState.all = gearState.chars = null;
     gearState.noKey = e.code === "no_key";
     gearState.error = why(e);
-    renderGear(); showUpgrades();
+    renderGear(); showUpgrades(); drawExp();
     return;
   }
   pickWorldChars(true);
@@ -48,6 +48,7 @@ function pickWorldChars(keepForm = false) { // 보고 있는 월드의 캐릭터
   if (!gearState.all) return;
   gearState.chars = gearState.all.filter((c) => c.tab === state.world);
   gearState.error = "";
+  pickExpChars();
   const saved = localStorage.getItem(CHAR_NAME + state.world);
   gearState.char = gearState.chars.find((c) => c.name === saved) || gearState.chars.find((c) => c.name === "연베") || gearState.chars[0] || null;
   const options = gearState.chars.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} · Lv.${c.level} ${esc(c.job || "")}${c.world === c.tab ? "" : ` · ${esc(c.world)}`}</option>`).join("");
@@ -304,6 +305,7 @@ function demoNexon(q) {
       { char_name: "연베", item: "연습용 목걸이", source: "starforce", n: 8, success: 8, destroyed: 0, max_star: 8, last_star: 8, last_at: new Date().toISOString(), level: null, cost: 0, unknown: 8 },
       { char_name: "연베", item: "연습용 투핸드소드", source: "potential", n: 23, success: 1, destroyed: 0, max_star: null, last_star: null, last_at: new Date().toISOString(), level: 200, cost: 879750000, unknown: 0 }] },
   };
+  if (q.get("nexon") === "exp") return Promise.resolve(demoExp(q.get("ocid")));
   return Promise.resolve(structuredClone(out[q.get("nexon")]));
 }
 
