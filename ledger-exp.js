@@ -76,10 +76,11 @@ function drawExp() {
   if (!d) {
     const text = gearState.noKey ? "넥슨 API 키를 넣으면 볼 수 있어요." : gearState.error || expState.error || (gearState.chars && !c ? "이 월드에는 200레벨이 넘는 캐릭터가 없어요." : "경험치를 불러오는 중… 처음에는 10초쯤 걸려요.");
     box.innerHTML = `<div class="empty">${esc(text)}</div>`;
+    drawIf(null);
     return;
   }
   const [level, exp] = d.now, pct = level >= GOAL ? 100 : exp / NEED[level - FIRST] * 100;
-  if (level >= GOAL) { box.innerHTML = `<p class="exp-day">300레벨 달성!</p><p class="exp-sub">지금 Lv.${level}이에요.</p>`; return; }
+  if (level >= GOAL) { box.innerHTML = `<p class="exp-day">300레벨 달성!</p><p class="exp-sub">지금 Lv.${level}이에요.</p>`; drawIf(null); return; }
   const f = forecast(d, expState.base);
   const old = d.stale || d.error ? `<p class="note"><b>${when(d.at)}에 받은 경험치예요.</b> ${esc(d.stale || `${d.error}. 받은 날까지만으로 계산했어요`)}</p>` : "";
   const dday = f.goal && Math.round((Date.parse(f.goal) - Date.parse(today())) / 86400e3);
@@ -101,6 +102,7 @@ function drawExp() {
     `<div class="exp-tiles">${tiles.map(([l, v, s]) => `<div><div class="label">${l}</div><div class="value">${v}</div><div class="detail">${s}</div></div>`).join("")}</div>` + steps +
     (f.daily.length ? `<h3>하루에 오른 경험치</h3><div class="chart" id="expDaily"></div>` : "");
   if (f.daily.length) drawExpDaily(f, NEED[level - FIRST]);
+  drawIf(d, f);
 }
 
 function drawExpDaily(f, need) {

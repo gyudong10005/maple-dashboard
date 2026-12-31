@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>메이플 가계부</title>
 <link rel="stylesheet" href="style.css?v=10">
-<link rel="stylesheet" href="ledger.css?v=10">
+<link rel="stylesheet" href="ledger.css?v=11">
 </head>
 <body>
 <div class="viz-root">
@@ -48,6 +48,13 @@
       <div class="card-head"><h2>300레벨 예상일</h2><select id="expChar" aria-label="경험치를 볼 캐릭터" hidden></select></div>
       <div id="exp"></div>
       <p class="note">고른 기간의 하루 평균이 그대로 이어진다고 보고 계산해요. 게임에서 얻은 경험치는 평균 15분 뒤에 반영돼요. Data based on NEXON Open API</p>
+    </section>
+
+    <section class="card" id="ifCard" hidden>
+      <div class="card-head"><h2>만약에 계산기 <span class="sub">이렇게 하면 300레벨은 언제?</span></h2><button class="btn" id="ifReset" type="button">처음 값으로</button></div>
+      <div id="ifResult" aria-live="polite"></div>
+      <div id="ifForm"></div>
+      <p class="note">고른 것만 처음부터 더해서 계산해요. 경험치 값은 <a href="https://meaegi.com/exp" target="_blank" rel="noopener">메애기</a>의 12월 17일 패치 기준이고 넥슨 공식 표는 아니에요. 고른 값은 이 기기에만 저장돼요.</p>
     </section>
 
     <section class="card" id="formCard">
@@ -155,7 +162,8 @@
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="config.js?v=11"></script>
 <script src="ledger.js?v=8"></script>
-<script src="ledger-exp.js?v=1"></script>
+<script src="ledger-exp.js?v=2"></script>
+<script src="ledger-whatif.js?v=1"></script>
 <script src="ledger-gear.js?v=13"></script>
 </body>
 </html>
