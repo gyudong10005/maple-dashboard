@@ -41,9 +41,9 @@ const ITEMS = [
   ["gold", "익스트림 골드", 10, "gold"], ["vip", "VIP 버프", 15, "vip"], ["champ", "챔피언의 가호 5단계", 25, "champ"],
 ];
 const IF_DEFAULT = {
-  hours: 5, kills: 17000, spots: {}, pendant: 60, ring: 20, boost: 30, label: 5, rune: 1, evan: 3, burn: 0, cash: 0, etc: 0, dice: true, pc: false, chWorld: false, chPass: false,
+  v: 2, hours: 5, kills: 19000, spots: {}, pendant: 60, ring: 20, boost: 30, label: 5, rune: 1, evan: 3, burn: 0, cash: 0, etc: 0, dice: true, pc: false, chWorld: false, chPass: false,
   items: Object.fromEntries(ITEMS.map(([id]) => [id, { mode: ["c3", "c4"].includes(id) ? "week" : "off", n: 0, min: 30 }])),
-  stage: 5, cores: 7, trainKills: 15000, park: 7, sauna: 20, epic: 4, quest: true, event: true, extra: 0,
+  stage: 5, cores: 7, trainKills: 19000, park: 7, sauna: 20, epic: 4, quest: true, event: true, extra: 0,
 };
 
 const alwaysPct = (s) => s.pendant + s.ring + s.boost + LABEL[s.label] + CHECK.reduce((a, [id, , p]) => a + (s[id] ? p : 0), 0) + s.cash + s.etc;
@@ -108,6 +108,11 @@ function readIf(name) { // 저장된 값 중 형식이 맞는 것만
   const s = structuredClone(IF_DEFAULT);
   let old = {};
   try { old = JSON.parse(localStorage.getItem(IF_SAVE + name)) || {}; } catch { /* 망가진 값은 버림 */ }
+  if (old.v !== 2) { // 예전 기본값(17,000·15,000마리)이 저장돼 있으면 새 기본값으로
+    if (old.kills === 17000) delete old.kills;
+    if (old.trainKills === 15000) delete old.trainKills;
+    delete old.v;
+  }
   for (const k of Object.keys(s)) if (typeof old[k] === typeof s[k] && !["items", "spots"].includes(k)) s[k] = old[k];
   for (const [l, m] of Object.entries(old.spots || {})) if (FIELD[l] && FIELD[m]) s.spots[l] = m;
   for (const [id] of ITEMS) {

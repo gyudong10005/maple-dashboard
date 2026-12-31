@@ -61,6 +61,7 @@ function drawPlanResult(d) {
   if (date > addMonths(day, 240)) return say("20년 안의 날짜로 골라 주세요.");
   const q = quota(d, s, level, date), speed = ifState.speed;
   const h = huntWeek(q.from.now[0], q.use), mobs = (h.trainH * s.trainKills + h.restH * s.kills) / 7;
+  const rate = (n) => `${(n / NEED[d.now[0] - FIRST] * 100).toFixed(2)}%`, both = (n) => `${jo(n)} (${rate(n)})`; // 지금 레벨 기준 퍼센트
   const head = q.hours === null ? `<p class="exp-day none">하루 24시간 사냥해도 이 날짜에는 못 맞춰요</p>` +
       (q.run.goal ? `<p class="if-diff">지금 고른 조건에서 가장 빠른 날은 <b>${longDay(q.run.goal)}</b>이에요.</p>` : "")
     : q.hours === 0 ? `<p class="exp-day">사냥 안 해도 돼요</p><p class="if-diff">아래 할 일만 해도 목표일까지 ${level}레벨이 돼요.</p>`
@@ -68,11 +69,11 @@ function drawPlanResult(d) {
   const gain = q.from.gain !== null && kstDay(Date.parse(d.at)) === day ? q.from.gain : null;
   const pct = gain === null ? 0 : gain / q.perDay * 100;
   const tiles = [
-    ["하루 할당량 (평균)", jo(q.perDay), `${level}레벨까지 ${jo(q.left)}`],
-    ["일주일 할당량", jo(q.perDay * 7), `목표일까지 ${comma(Math.ceil(q.days))}일`],
-    ["최근 하루 평균", speed === null ? "–" : jo(speed), speed === null ? "" : speed >= q.perDay ? "이 속도면 충분해요" : `하루 ${jo(q.perDay - speed)} 더 필요해요`],
+    ["하루 할당량 (평균)", both(q.perDay), `${level}레벨까지 ${jo(q.left)}`],
+    ["일주일 할당량", both(q.perDay * 7), `목표일까지 ${comma(Math.ceil(q.days))}일`],
+    ["최근 하루 평균", speed === null ? "–" : both(speed), speed === null ? "" : speed >= q.perDay ? "이 속도면 충분해요" : `하루 ${both(q.perDay - speed)} 더 필요해요`],
   ];
-  const bar = gain === null ? "" : `<h3>오늘 할당량</h3><div class="exp-bar" role="img" aria-label="오늘 할당량의 ${Math.floor(pct)}%"><b style="width:${Math.min(100, pct)}%"></b></div><div class="exp-ends"><span>오늘 ${jo(gain)} 올림 (${Math.floor(pct)}%)</span><span>${gain >= q.perDay ? "달성!" : `${jo(q.perDay - gain)} 남음`}</span></div>`;
+  const bar = gain === null ? "" : `<h3>오늘 할당량</h3><div class="exp-bar" role="img" aria-label="오늘 할당량의 ${Math.floor(pct)}%"><b style="width:${Math.min(100, pct)}%"></b></div><div class="exp-ends"><span>오늘 ${both(gain)} 올림</span><span>${gain >= q.perDay ? `달성! (할당량의 ${Math.floor(pct)}%)` : `${both(q.perDay - gain)} 남음`}</span></div>`;
   const items = ITEMS.filter(([id]) => s.items[id].mode === "week" && s.items[id].n > 0).map(([id, name]) => [name, "", `${s.items[id].n}개`]);
   const rows = [
     ...(q.hours ? [["사냥", `${hourText(q.hours)}<small>약 ${comma(Math.round(mobs / 100) * 100)}마리</small>`, hourText(q.hours * 7)]] : []),
@@ -87,7 +88,7 @@ function drawPlanResult(d) {
   const table = q.hours === null || !rows.length ? "" : `<h3>할 일</h3><div class="if-scroll"><table class="if-table plan-table"><thead><tr><th>항목</th><th>하루</th><th>일주일</th></tr></thead><tbody>${rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   const other = !q.short ? "" : `<h3>사냥을 하루 ${hourText(s.hours)}만 한다면</h3><ul class="plan-other">` +
     (q.sauna === null ? "" : `<li>사우나를 일주일에 <b>${hourText(q.sauna)}</b> 하거나</li>`) +
-    `<li>다른 곳에서 하루 <b>${jo(q.more * 1e12)}</b>를 더 얻어야 해요.</li></ul>`;
+    `<li>다른 곳에서 하루 <b>${both(q.more * 1e12)}</b>를 더 얻어야 해요.</li></ul>`;
   const steps = q.hours !== null && q.run.levels.length > 1 ? `<h3>중간 목표</h3><ol class="exp-steps">${q.run.levels.slice(-10).map((x) => `<li class="${x.level === level ? "goal" : ""}"><b>${x.level}</b><span>${shortDay(x.day)}</span></li>`).join("")}</ol>` : "";
   const put = q.hours ? `<button class="btn" type="button" data-put="${Math.min(24, Math.ceil(q.hours * 100) / 100)}">이 사냥 시간을 아래 계산기에 넣기</button>` : "";
   box.innerHTML = head + `<div class="exp-tiles">${tiles.map(([l, v, t]) => `<div><div class="label">${l}</div><div class="value">${v}</div><div class="detail">${t}</div></div>`).join("")}</div>` + bar + table + put + other + steps;
