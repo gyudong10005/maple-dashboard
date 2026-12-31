@@ -219,3 +219,10 @@
   .if-week { grid-column: 1 / -1; justify-content: flex-end; display: none; }
   .if-item[data-mode="week"] .if-week { display: flex; }
 }
+
+/* 가계부 / 경험치 탭 */
+.pages { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.pages button { font: inherit; font-size: 16px; color: var(--text-secondary); background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 8px 18px; cursor: pointer; }
+.pages button[aria-pressed="true"] { color: var(--text-primary); font-weight: 700; border-bottom-color: var(--accent); }
+.pages button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#main[data-page="ledger"] [data-in="exp"], #main[data-page="exp"] [data-in="ledger"] { display: none; }

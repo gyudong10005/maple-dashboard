@@ -37,7 +37,7 @@ const CHECK = [["dice", "로디드 다이스", 30], ["pc", "PC방", 50], ["chWor
 const ITEMS = [
   ["c5", "경험치 5배 쿠폰", 400, "coupon"], ["c4", "경험치 4배 쿠폰", 300, "coupon"], ["c3", "경험치 3배 쿠폰", 200, "coupon"], ["c2", "경험치 2배 쿠폰", 100, "coupon"],
   ["p20", "소형 고농축 경험 축적의 비약", 20, "potion"], ["p10", "소형 경험 축적의 비약", 10, "potion"],
-  ["e50", "추가 경험치 50% 쿠폰", 50, "e50"], ["m70", "MVP 추가 경험치 70% 쿠폰", 70, "m70"],
+  ["e50", "추가 경험치 50% 쿠폰", 50, "bonus"], ["m70", "MVP 추가 경험치 70% 쿠폰", 70, "bonus"],
   ["gold", "익스트림 골드", 10, "gold"], ["vip", "VIP 버프", 15, "vip"], ["champ", "챔피언의 가호 5단계", 25, "champ"],
 ];
 const IF_DEFAULT = {
@@ -146,7 +146,7 @@ function drawIfForm(level) {
       const i = s.items[id];
       return `<div class="if-item" data-mode="${i.mode}"><span>${name} <b>+${pct}%</b></span><select data-if="items.${id}.mode" aria-label="${name} 쓰는 방식">${[["off", "안 씀"], ["always", "상시"], ["week", "주간"]].map(([v, t]) => `<option value="${v}"${v === i.mode ? " selected" : ""}>${t}</option>`).join("")}</select>` +
         `<span class="if-week">주 <input type="number" inputmode="numeric" min="0" max="999" data-if="items.${id}.n" value="${i.n}" aria-label="${name} 일주일 개수">개 × <input type="number" inputmode="numeric" min="0" max="120" data-if="items.${id}.min" value="${i.min}" aria-label="${name} 한 개 시간(분)">분</span></div>`;
-    }).join("")}</div><p class="note">주간 도핑은 한계수련 시간에 먼저 쓰고, 남으면 나머지 사냥에 써요. 쿠폰끼리, 비약끼리는 높은 것 하나만 적용돼요.</p></details>
+    }).join("")}</div><p class="note">주간 도핑은 한계수련 시간에 먼저 쓰고, 남으면 나머지 사냥에 써요. 배율 쿠폰(2~5배)끼리, 비약끼리, 추가 경험치 쿠폰(50%·70%)끼리는 높은 것 하나만 적용돼요.</p></details>
     <details><summary>상시 장비·효과 <span id="ifAlways"></span></summary><div class="if-grid">${WEAR.map(([k, l, o]) => pickOne(k, s[k], l, o)).join("")}${num("cash", s.cash, "%", "캐시 장비 효과")}${num("etc", s.etc, "%", "기타 경험치")}</div>
       <div class="if-checks">${CHECK.map(([k, l, p]) => check(k, s[k], `${l} +${p}%`)).join("")}</div></details>
     <details open><summary>몬파·사우나·에픽던전</summary><div class="if-grid">${num("park", s.park, "판", "몬스터파크 (하루)")}${num("sauna", s.sauna, "시간", "사우나 (일주일)")}${pickOne("epic", s.epic, "에픽던전 (매주)", [[-1, "안 함"], [0, "기본 보상만"], [4, "4배 추가 (합계 5배)"], [8, "8배 추가 (합계 9배)"]])}${num("extra", s.extra, "조", "그 밖에 하루 경험치")}</div>

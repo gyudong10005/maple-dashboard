@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>메이플 가계부</title>
 <link rel="stylesheet" href="style.css?v=10">
-<link rel="stylesheet" href="ledger.css?v=11">
+<link rel="stylesheet" href="ledger.css?v=12">
 </head>
 <body>
 <div class="viz-root">
@@ -32,18 +32,18 @@
   </section>
 
   <main id="main" hidden>
+    <nav class="pages" id="pages" aria-label="화면"><button type="button" data-page="ledger">가계부</button><button type="button" data-page="exp">경험치</button></nav>
     <div class="filters">
       <div class="seg worlds" id="worlds" role="group" aria-label="월드"></div>
-      <div class="month-nav">
+      <div class="month-nav" data-in="ledger">
         <button class="btn icon" id="prevMonth" type="button" aria-label="이전 달">‹</button>
         <b id="monthLabel"></b>
         <button class="btn icon" id="nextMonth" type="button" aria-label="다음 달">›</button>
       </div>
-      <button class="btn" id="thisMonth" type="button">이번 달</button>
+      <button class="btn" id="thisMonth" type="button" data-in="ledger">이번 달</button>
     </div>
 
-    <section class="tiles" id="tiles"></section>
-
+    <div data-in="exp">
     <section class="card" id="expCard">
       <div class="card-head"><h2>300레벨 예상일</h2><select id="expChar" aria-label="경험치를 볼 캐릭터" hidden></select></div>
       <div id="exp"></div>
@@ -56,6 +56,11 @@
       <div id="ifForm"></div>
       <p class="note">고른 것만 처음부터 더해서 계산해요. 경험치 값은 <a href="https://meaegi.com/exp" target="_blank" rel="noopener">메애기</a>의 12월 17일 패치 기준이고 넥슨 공식 표는 아니에요. 고른 값은 이 기기에만 저장돼요.</p>
     </section>
+    </div>
+
+    <div data-in="ledger">
+
+    <section class="tiles" id="tiles"></section>
 
     <section class="card" id="formCard">
       <div class="card-head"><h2><span id="formTitle">기록하기</span> <span class="sub" id="formWorld"></span></h2></div>
@@ -149,6 +154,7 @@
       <div id="list"></div>
       <p class="note">‘부주 회수’는 디스코드 /회수 기록에서 수수료 3%를 빼고(×0.97) 엘리시움에 자동으로 들어와요. 여기서는 고칠 수 없어요.</p>
     </section>
+    </div>
   </main>
 </div>
 <div id="tip" class="tip" role="tooltip" hidden></div>
@@ -161,9 +167,9 @@
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="config.js?v=11"></script>
-<script src="ledger.js?v=8"></script>
+<script src="ledger.js?v=9"></script>
 <script src="ledger-exp.js?v=2"></script>
-<script src="ledger-whatif.js?v=1"></script>
+<script src="ledger-whatif.js?v=2"></script>
 <script src="ledger-gear.js?v=13"></script>
 </body>
 </html>

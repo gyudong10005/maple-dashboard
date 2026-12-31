@@ -18,6 +18,7 @@ const CATS = {
 
 const WORLDS = ["엘리시움", "챌린저스"];
 const WORLD_NAME = "maple-ledger-world";
+const PAGE_NAME = "maple-ledger-page"; // 보고 있는 탭: ledger(가계부) 또는 exp(경험치)
 const TRADE = ["아이템 구매", "아이템 판매"];        // 아이템 이름이 꼭 필요한 항목
 const ITEM = [...TRADE, "관세", "스타포스", "큐브·잠재"]; // 아이템 이름과 캡처 사진을 받는 항목
 
@@ -31,6 +32,7 @@ const dayLabel = (key) => `${+key.slice(5, 7)}월 ${+key.slice(8)}일 (${WD[week
 
 const state = {
   world: WORLDS.includes(localStorage.getItem(WORLD_NAME)) ? localStorage.getItem(WORLD_NAME) : WORLDS[0],
+  page: localStorage.getItem(PAGE_NAME) === "exp" ? "exp" : "ledger",
   key: "", rows: [], month: today().slice(0, 7), day: null, filter: "all",
   kind: "expense", cat: CATS.expense[0], custom: false, editing: null,
   img: null, // 붙인 사진 {id, blob(새로 붙였을 때만), url}
@@ -152,6 +154,8 @@ function byDay(rows) {
 
 // ── 그리기 ─────────────────────────────────────
 function render() {
+  $("main").dataset.page = state.page;
+  for (const b of $("pages").children) b.setAttribute("aria-pressed", b.dataset.page === state.page);
   const rows = inMonth(state.month);
   $("monthLabel").textContent = `${state.month.slice(0, 4)}년 ${+state.month.slice(5)}월`;
   $("worlds").innerHTML = WORLDS.map((w) => `<button type="button" data-world="${w}" aria-pressed="${state.world === w}">${w}</button>`).join("");
@@ -326,7 +330,7 @@ $("imgFile").onchange = (e) => { if (e.target.files[0]) attach(e.target.files[0]
 $("imgClear").onclick = () => { setImage(null); renderForm(); };
 addEventListener("paste", (e) => {
   const file = [...(e.clipboardData?.files || [])].find((f) => f.type.startsWith("image/"));
-  if (!file || $("main").hidden) return;
+  if (!file || $("main").hidden || state.page !== "ledger") return;
   e.preventDefault();
   attach(file);
 });
@@ -479,6 +483,14 @@ $("calendar").onclick = (e) => {
   if (state.day && !state.editing) $("date").value = day; // 그날 기록을 이어서 적기 쉽게
   render();
   document.querySelector(`[data-day="${day}"]`).focus({ preventScroll: true });
+};
+$("pages").onclick = (e) => {
+  const p = e.target.dataset.page;
+  if (!p || p === state.page) return;
+  localStorage.setItem(PAGE_NAME, p);
+  state.page = p;
+  render();
+  drawExp(); // 숨어 있는 동안에는 너비를 몰라 그래프를 다시 그림
 };
 $("worlds").onclick = (e) => {
   const w = e.target.dataset.world;
